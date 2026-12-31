@@ -105,7 +105,7 @@
           save(); hideGate(); resolveDb(db);
         }}, $('div', {class: 'bigamt'}, $('span', {}, 'Q'), inc), $('button', {class: 'primary', type: 'submit'}, 'Empezar')),
         $('button', {class: 'ghost', type: 'button', onclick: () => file.click()}, 'Ya tengo un respaldo (.json)'), file,
-        $('p', {class: 'ghint'}, 'Tus datos se guardan solo en este teléfono: nadie más los ve. Descarga un respaldo de vez en cuando (botón "Respaldo") y guárdalo en iCloud o Drive.'),
+        $('p', {class: 'ghint'}, 'Tus datos se guardan solo en este teléfono: nadie más los ve. Descarga un respaldo de vez en cuando (botón "Respaldo") y guárdalo en ' + (/Android/.test(navigator.userAgent) ? 'Google Drive' : /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? 'iCloud Drive' : 'iCloud Drive o Google Drive') + '.'),
         out, installHint());
     });
   }
