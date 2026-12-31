@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2026-12-31T16:47:19.907Z";</script>
+<script>window.MQ_BUILD = "2026-12-31T16:48:47.892Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -566,6 +566,16 @@ input:focus,select:focus{outline:2px solid var(--brand); outline-offset:0; borde
 .mchip.off::before, .mchip.off::after{display:none}
 .mchip.off:hover{transform:none; border-color:var(--line)}
 .mchip.fut{border-style:dashed}
+.gmini{display:grid; gap:8px}
+.gm{display:grid; gap:6px; text-align:left; border:0; border-radius:var(--r); background:var(--surface); box-shadow:var(--shadow); padding:12px 14px; color:inherit; font:inherit; cursor:pointer; border-left:4px solid var(--s1)}
+.gm:hover{transform:translateY(-1px)}
+.gm .gt{display:flex; justify-content:space-between; gap:8px; align-items:baseline}
+.gm .gt b{font-weight:800; overflow-wrap:anywhere}
+.gm .gt span{font-family:var(--f-display); font-weight:800; color:var(--s1)}
+.gm .pbar{height:8px}
+.gm .gs{font-size:12.5px; color:var(--muted)}
+.mpick{display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:6px}
+.mpick select:disabled{opacity:.6}
 .seg.yseg{max-width:420px; padding:3px; margin-bottom:10px}
 .seg.yseg button{padding:6px 4px; font-size:13px; font-family:var(--f-mono)}
 .mchip.off{align-self:center}
@@ -745,7 +755,8 @@ const fmt0 = n => 'Q' + Math.round(+n || 0).toLocaleString('en-US');
 const mk = (y, m) => `${y}-${String(m).padStart(2,'0')}`;
 const parseM = k => { const [y, m] = k.split('-').map(Number); return {y, m}; };
 const addM = (k, d) => { let {y, m} = parseM(k); m += d; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return mk(y, m); };
-const mName = k => { const {y, m} = parseM(k); return `${MESES[m-1]} ${y}`; };
+const okM = k => typeof k === 'string' && /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(k);
+const mName = k => { if (!okM(k)) return '—'; const {y, m} = parseM(k); return `${MESES[m-1]} ${y}`; };
 const mShort = k => { const {y, m} = parseM(k); return `${MES3[m-1]} ${String(y).slice(2)}`; };
 const monthsBetween = (a, b) => { const A = parseM(a), B = parseM(b); return (B.y - A.y) * 12 + (B.m - A.m) + 1; };
 const now = new Date();
@@ -754,6 +765,24 @@ const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() +
 const uid = () => Math.random().toString(36).slice(2, 10);
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+function monthIn({value, optional, disabled, label = 'Mes'} = {}) {
+  const yNow = +TODAY.slice(0, 4), years = []; for (let y = yNow - 2; y <= Math.max(2035, yNow + 10); y++) years.push(y);
+  const ms = h('select', {'aria-label': label + ': mes', disabled}, optional ? h('option', {value: ''}, 'Mes') : null,
+    ...MESES.map((n, i) => h('option', {value: String(i + 1).padStart(2, '0')}, n[0].toUpperCase() + n.slice(1))));
+  const ys = h('select', {'aria-label': label + ': año', disabled}, optional ? h('option', {value: ''}, 'Año') : null, ...years.map(y => h('option', {value: String(y)}, String(y))));
+  const box = h('div', {class: 'mpick'}, ms, ys);
+  // si eliges solo uno, el otro se llena solo
+  ms.addEventListener('change', () => { if (ms.value && !ys.value) ys.value = String(`${yNow}-${ms.value}` < TODAY ? yNow + 1 : yNow); });
+  ys.addEventListener('change', () => { if (ys.value && !ms.value) ms.value = '12'; });
+  Object.defineProperty(box, 'value', {
+    get: () => ms.value && ys.value ? `${ys.value}-${ms.value}` : '',
+    set: v => { if (okM(v)) { if (![...ys.options].some(o => o.value === v.slice(0, 4))) ys.append(h('option', {value: v.slice(0, 4)}, v.slice(0, 4))); ms.value = v.slice(5); ys.value = v.slice(0, 4); } else if (optional) { ms.value = ''; ys.value = ''; } }
+  });
+  Object.defineProperty(box, 'disabled', {get: () => ms.disabled, set: d => { ms.disabled = ys.disabled = !!d; }});
+  box.focus = () => ms.focus();
+  box.value = value || '';
+  return box;
+}
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -962,6 +991,22 @@ function ritmoCard(d, nm) {
     short ? h('div', {class: 'warn'}, '⚠ Hasta el ', h('b', {}, nextTxt), ' solo tienes ', h('b', {class: 'num'}, fmt(Math.max(0, nm.ahora))), ' en la mano: gasta máximo ', h('b', {class: 'num'}, fmt(cashDay)), ' al día hasta que te caiga la quincena', d.pending > 0 ? ' (y ojo con los pagos que vencen antes).' : '.') : null,
     h('button', {type: 'button', class: 'savebtn', onclick: () => openAhorro()},
       ahorro > 0 ? ['Apartando ', h('b', {class: 'num'}, fmt(ahorro)), ' de ahorro este mes · cambiar'] : '+ Apartar algo para ahorrar cada mes'));
+}
+// resumen de metas de ahorro en "Mi mes"
+function goalsMini() {
+  const goals = S.config.goals || [];
+  const open = () => { go(() => { S.tab = 'metas'; }); scrollTo(0, 0); };
+  if (!goals.length) return h('section', {class: 'sec'}, h('button', {type: 'button', class: 'golink', onclick: open},
+    h('span', {class: 'badge', style: '--c:var(--s1)'}, '+'), h('span', {class: 'main'}, h('b', {}, 'Crea una meta de ahorro'), h('small', {}, 'Un fondo de emergencia, un viaje, una compu… y te digo cuánto guardar al mes.')), h('span', {class: 'chev'}, '›')));
+  return h('section', {class: 'sec'}, h('div', {class: 'sechead'}, h('h3', {}, 'Mis metas'), h('button', {type: 'button', class: 'xlink', onclick: open}, 'Ver todas ›')),
+    h('div', {class: 'gmini'}, ...goals.map(g => {
+      const have = +g.saved + goalExtra(g).done, pct = Math.min(100, g.target ? have / g.target * 100 : 0), falta = Math.max(0, g.target - have);
+      const tip = pct >= 100 ? '✓ ¡Lograda!' : okM(g.by) ? `Guarda ${fmt(falta / Math.max(1, monthsBetween(TODAY, g.by)))} al mes para ${mName(g.by)}` : `Te faltan ${fmt(falta)}`;
+      return h('button', {type: 'button', class: 'gm', onclick: open},
+        h('span', {class: 'gt'}, h('b', {}, g.name), h('span', {class: 'num'}, `${Math.round(pct)}%`)),
+        h('span', {class: 'pbar'}, h('span', {style: `width:${pct}%; background:linear-gradient(90deg, var(--s1), var(--em-3))`})),
+        h('span', {class: 'gs num'}, `${fmt0(have)} de ${fmt0(g.target)} · `, tip));
+    })));
 }
 // tu nombre o alias para el saludo
 function openName() {
@@ -1179,6 +1224,7 @@ function viewMes() {
   guilloche(guill); tilt(heroEl);
   frag.append(col('L', rise(heroEl, i++)));
   if (cur) frag.append(col('L', rise(ritmoCard(d, nm), i++)));
+  if (cur) frag.append(col('L', rise(goalsMini(), i++)));
 
   const stat = (cls, ic, label, key, val) => rise(h('div', {class: 'stat ' + cls}, h('div', {class: 'ic'}, icon(ic)), h('div', {style: 'min-width:0'}, h('div', {class: 'l'}, label), h('div', {class: 'v num'}, counter(key, val)))), i++);
   frag.append(col('L', h('div', {class: 'stats'},
@@ -1774,7 +1820,7 @@ function viewMetas() {
     const pct = Math.min(100, g.target ? have / g.target * 100 : 0), falta = Math.max(0, g.target - have);
     const ab = h('input', {type: 'number', min: '0', step: '0.01', placeholder: 'Q', 'aria-label': 'Monto', id: 'ab-' + g.id});
     let plan = '';
-    if (falta > 0 && g.by) { const n = Math.max(1, monthsBetween(TODAY, g.by)); plan = `Para ${mName(g.by)}: guarda ${fmt(falta / n)} al mes.`; }
+    if (falta > 0 && okM(g.by)) { const n = Math.max(1, monthsBetween(TODAY, g.by)); plan = `Para ${mName(g.by)}: guarda ${fmt(falta / n)} al mes.`; }
     else if (falta > 0 && avg > 0) plan = `Si guardas la mitad de lo que te sobra (${fmt0(avg / 2)}), lo logras en ${Math.ceil(falta / (avg / 2))} meses.`;
     const confirming = S.confirmDel === g.id;
     gc.append(rise(h('div', {class: 'card goal' + (pct >= 100 ? ' done' : '')},
@@ -1792,15 +1838,15 @@ function viewMetas() {
   }
   const gn = h('input', {type: 'text', id: 'g-name', placeholder: 'PC nueva, viaje, fondo de emergencia…'});
   const gt = h('input', {type: 'number', id: 'g-target', min: '0', step: '1', placeholder: '5000'});
-  const gb = h('input', {type: 'month', id: 'g-by', min: TODAY});
+  const gb = monthIn({optional: true, label: 'Para cuándo'});
   gc.append(rise(h('form', {class: 'card gform', onsubmit: e => {
       e.preventDefault(); if (!gn.value.trim() || !(+gt.value > 0)) { toast('Ponle nombre y cuánto quieres juntar.'); return; }
-      S.config.goals = [...goals, {id: uid(), name: gn.value.trim(), target: +gt.value, saved: 0, by: gb.value || null}]; saveConfig(); S.anim = true; render(); toast('Meta creada'); }},
+      S.config.goals = [...goals, {id: uid(), name: gn.value.trim(), target: +gt.value, saved: 0, by: okM(gb.value) && gb.value >= TODAY ? gb.value : null}]; saveConfig(); S.anim = true; render(); toast('Meta creada'); }},
     h('h4', {}, goals.length ? 'Otra meta' : 'Nueva meta'),
     h('div', {class: 'grow3'},
       h('label', {class: 'field'}, '¿Para qué ahorras?', gn),
       h('label', {class: 'field'}, '¿Cuánto? (Q)', gt),
-      h('label', {class: 'field'}, '¿Para cuándo?', gb),
+      h('div', {class: 'field'}, '¿Para cuándo? (opcional)', gb),
       h('button', {class: 'primary', type: 'submit'}, 'Crear meta'))), i++));
   frag.append(col('L', h('section', {class: 'sec'}, h('div', {class: 'sechead'}, h('h3', {}, 'Metas de ahorro'), goals.length ? h('span', {class: 'aside num'}, `Juntado: ${fmt(goals.reduce((a, g) => a + +g.saved, 0))}`) : null), gc)));
   return twoCol(frag);
@@ -1913,8 +1959,8 @@ function openFijo(orig) {
   const amt = h('input', {type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '0.00', 'aria-label': 'Monto al mes', value: editing ? (it.usd || it.amount) : null});
   const mp = moneyPick(amt, it.usd ? '$' : 'Q');
   const name = h('input', {type: 'text', placeholder: 'Luz, agua, Netflix, gimnasio…', value: it.name || null});
-  const fromIn = h('input', {type: 'month', value: it.from || S.month});
-  const toIn = h('input', {type: 'month', value: it.to || addM(S.month, 5)});
+  const fromIn = monthIn({value: it.from || S.month, label: 'Desde'});
+  const toIn = monthIn({value: it.to || addM(S.month, 5), label: 'Hasta'});
   const catWrap = h('div', {class: 'catpick'});
   const drawCats = () => catWrap.replaceChildren(...CATS.map(c => h('button', {type: 'button', style: `--c:${cv(c.c)}`, 'aria-pressed': String(c.id === cat), onclick: () => { cat = c.id; drawCats(); }}, h('span', {class: 'dot', style: `background:${cv(c.c)}`}), c.name)));
   drawCats();
@@ -1933,7 +1979,7 @@ function openFijo(orig) {
       : [h('div', {class: 'hint', style: 'margin:0'}, 'Ningún mes distinto. Aquí pones, por ejemplo, un mes que no pagas o que pagas más.')]));
   };
   drawExc();
-  const exM = h('input', {type: 'month', value: addM(S.month, 1), 'aria-label': 'Mes'});
+  const exM = monthIn({value: addM(S.month, 1)});
   const exA = h('input', {type: 'number', min: '0', step: '0.01', value: '0', 'aria-label': 'Monto ese mes'});
   const excAdd = h('div', {class: 'excadd'},
     h('label', {class: 'field'}, 'Mes', exM), h('label', {class: 'field'}, 'Ese mes pagas', exA),
@@ -2040,7 +2086,7 @@ function openSheet(startType, edit) {
   const today = localDay();
   const dateIn = h('input', {type: 'date', id: 'q-date', value: ex ? ex.date : (S.month === TODAY ? today : S.month + '-01')});
   const nC = h('input', {type: 'number', id: 'q-n', min: '1', max: '60', step: '1', value: nInit});
-  const startIn = h('input', {type: 'month', id: 'q-start', value: ei ? (ei.from || planStart()) : S.month, disabled: legacy});
+  const startIn = monthIn({value: ei ? (ei.from || planStart()) : S.month, disabled: legacy, label: 'Primera cuota'});
   const paidNow = ei && ei.from ? (() => { let c = 0; for (let k = ei.from; ei.to && k <= ei.to; k = addM(k, 1)) if (isPaid(k, ei.id)) c += cuotasIn(ei, k); return c; })() : 0;
   const paidIn = h('input', {type: 'number', id: 'q-paid', min: '0', step: '1', value: paidNow});
   const paidQ = h('input', {type: 'number', id: 'q-paidq', min: '0', step: '0.01', placeholder: '0.00'});
