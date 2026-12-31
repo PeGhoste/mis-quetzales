@@ -14,6 +14,19 @@
   const month = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  // si hay una versión nueva publicada, la app se recarga sola (tus datos ya están guardados)
+  async function checkUpdate() {
+    if (!window.MQ_BUILD || location.protocol !== 'https:') return;
+    try {
+      const v = (await (await fetch('version.txt?t=' + Date.now(), {cache: 'no-store'})).text()).trim();
+      if (v && v !== window.MQ_BUILD) {
+        if (document.querySelector('.scrim') || document.activeElement?.matches('input,select,textarea')) return;   // no interrumpir si estás anotando algo
+        location.reload();
+      }
+    } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+  setInterval(checkUpdate, 10 * 60 * 1000); setTimeout(checkUpdate, 4000);
 
   // pantalla que tapa la app mientras entras o creas tu cuenta
   const gate = $('div', {class: 'gate', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Entrar'});
@@ -84,6 +97,7 @@
     // la primera vez: tu sueldo, o subir un respaldo
     onReady(() => {
       const inc = $('input', {type: 'number', inputmode: 'decimal', min: '0', step: '0.01', placeholder: '0.00', 'aria-label': 'Sueldo al mes'});
+      const nm = $('input', {type: 'text', maxlength: '30', autocomplete: 'nickname', placeholder: 'Tu nombre o apodo', 'aria-label': 'Nombre', class: 'gname'});
       const out = $('div', {class: 'gmsg'});
       const file = $('input', {type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
         const f = file.files[0]; if (!f) return;
@@ -97,13 +111,13 @@
         file.value = '';
       }});
       const d = new Date(), month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      showGate($('p', {class: 'gsub'}, '¡Bienvenido! Para empezar, ¿cuánto te cae de sueldo al mes (ya con descuentos)?'),
+      showGate($('p', {class: 'gsub'}, '¡Bienvenido! ¿Cómo te llamo y cuánto te cae de sueldo al mes (ya con descuentos)?'),
         $('form', {class: 'gform2', onsubmit: e => {
           e.preventDefault(); const v = Math.round((+inc.value || 0) * 100) / 100;
           if (!(v > 0)) { out.textContent = 'Escribe tu sueldo del mes.'; return; }
-          store = {app: {config: {income: v, items: [], goals: [], cobros: {}, planStart: month, planEnd: '2030-12'}}, pagos: {}, movs: {}};
+          store = {app: {config: {...(nm.value.trim() ? {name: nm.value.trim().slice(0, 30)} : {}), income: v, items: [], goals: [], cobros: {}, planStart: month, planEnd: '2030-12'}}, pagos: {}, movs: {}};
           save(); hideGate(); resolveDb(db);
-        }}, $('div', {class: 'bigamt'}, $('span', {}, 'Q'), inc), $('button', {class: 'primary', type: 'submit'}, 'Empezar')),
+        }}, nm, $('div', {class: 'bigamt'}, $('span', {}, 'Q'), inc), $('button', {class: 'primary', type: 'submit'}, 'Empezar')),
         $('button', {class: 'ghost', type: 'button', onclick: () => file.click()}, 'Ya tengo un respaldo (.json)'), file,
         $('p', {class: 'ghint'}, 'Tus datos se guardan solo en este teléfono: nadie más los ve. Descarga un respaldo de vez en cuando (botón "Respaldo") y guárdalo en ' + (/Android/.test(navigator.userAgent) ? 'Google Drive' : /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? 'iCloud Drive' : 'iCloud Drive o Google Drive') + '.'),
         out, installHint());

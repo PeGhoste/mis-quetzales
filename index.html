@@ -22,12 +22,14 @@
 .glink{border:0; background:none; color:var(--brand); font-weight:700; padding:6px}
 .gmsg{min-height:1.2em; font-size:14px; color:var(--crimson); font-weight:600}
 .ghint{margin:0; font-size:13px; color:var(--muted)}
+.gname{border:1.5px solid var(--line); background:var(--surface); border-radius:12px; padding:12px; font-size:16px; color:var(--ink)}
 .gsteps{margin:0; padding-left:20px; display:grid; gap:8px; font-size:15px; color:var(--ink)}
 .ghint a{color:var(--brand); font-weight:800}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>window.MQ_BUILD = "2026-12-31T16:47:19.907Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -138,6 +140,12 @@ button{cursor:pointer}
 .theme button[aria-pressed="true"]{background:var(--em-2); color:#fff}
 .theme button:hover:not([aria-pressed="true"]){color:var(--ink)}
 @media (max-width:420px){ .sync span{display:none} }
+.hello{display:flex; align-items:center; gap:4px; margin-top:14px; font-family:var(--f-display); font-weight:800; font-size:17px; color:var(--ink-2)}
+.hello + .monthbar{margin-top:6px}
+.golink{width:100%; display:flex; align-items:center; gap:12px; text-align:left; border:0; border-radius:var(--r); background:var(--surface); box-shadow:var(--shadow); padding:14px; color:inherit; font:inherit; cursor:pointer}
+.golink .main{flex:1; min-width:0; display:grid; gap:2px}
+.golink small{color:var(--muted); font-size:12.5px}
+.golink:hover .chev{transform:translateX(3px); color:var(--brand)}
 /* Month switcher */
 .monthbar{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-block:22px 14px}
 .mnav{width:46px; height:46px; border-radius:50%; border:0; background:var(--surface); box-shadow:var(--shadow); font-size:22px; display:grid; place-items:center; transition:transform .2s var(--ease), background .2s}
@@ -534,24 +542,45 @@ input:focus,select:focus{outline:2px solid var(--brand); outline-offset:0; borde
 /* Mi mes: month strip */
 .mstrip{display:flex; gap:7px; overflow-x:auto; padding:6px 2px 12px; margin:-4px 0 4px; scrollbar-width:none; scroll-snap-type:x proximity; -webkit-mask:linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); mask:linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent)}
 .mstrip::-webkit-scrollbar{display:none}
-.mchip{flex:none; width:58px; border:1px solid var(--line); background:var(--surface); border-radius:15px; padding:9px 0 7px; display:grid; justify-items:center; gap:1px; color:var(--ink-2); scroll-snap-align:center;
+.mchip{flex:none; width:92px; position:relative; overflow:hidden; isolation:isolate; text-align:left; border:1px solid var(--line); border-radius:16px; padding:10px 11px 9px; display:grid; gap:2px; color:var(--ink-2); scroll-snap-align:center;
+  background:var(--surface); box-shadow:0 1px 0 rgba(16,40,30,.04);
   transition:transform .4s var(--spring), background .3s, color .3s, border-color .3s, box-shadow .3s}
+/* grabado de billete en la esquina */
+.mchip::before{content:""; position:absolute; right:-26px; bottom:-26px; width:70px; height:70px; border-radius:50%; z-index:-1; pointer-events:none;
+  background:repeating-radial-gradient(circle, transparent 0 4px, color-mix(in srgb, var(--em-3) 18%, transparent) 4px 5px)}
+.mchip::after{content:""; position:absolute; inset:3px; border-radius:13px; border:1px dashed color-mix(in srgb, var(--em-3) 22%, transparent); pointer-events:none}
 .mchip:hover{transform:translateY(-4px); border-color:var(--em-3)}
-.mchip .mb{width:9px; height:30px; border-radius:5px; background:var(--surface-2); display:flex; align-items:flex-end; overflow:hidden; margin-bottom:5px}
-.mchip .mb i{display:block; width:100%; background:var(--good); border-radius:5px; transform-origin:bottom}
-.mchip.neg .mb i{background:var(--crimson)}
-.mchip b{font-size:13px; font-weight:800}
-.mchip small{font-size:10.5px; color:var(--muted); font-family:var(--f-mono)}
-.mchip.off{opacity:.38; cursor:default}
+.mchip .mtop{display:flex; justify-content:space-between; align-items:center; gap:4px}
+.mchip b{font-family:var(--f-display); font-stretch:115%; font-size:14px; font-weight:800; color:var(--ink)}
+.mchip .mst{font-style:normal; font-size:10px; font-weight:800; padding:1px 6px; border-radius:99px; background:var(--gold-soft); color:var(--gold-ink); font-family:var(--f-mono)}
+.mchip .mst.ok{background:var(--good-soft); color:var(--good-ink)}
+.mchip .mst.plan{background:var(--surface-2); color:var(--muted); font-family:var(--f-body)}
+.mchip .mv{font-family:var(--f-display); font-stretch:108%; font-size:17px; font-weight:800; letter-spacing:-.02em; color:var(--good-ink); margin-top:4px; line-height:1}
+.mchip.neg .mv{color:var(--crimson)}
+.mchip .mlab{font-size:10.5px; font-weight:700; color:var(--muted)}
+.mchip .mbar{height:4px; border-radius:2px; background:var(--surface-2); overflow:hidden; margin-top:5px}
+.mchip .mbar i{display:block; height:100%; border-radius:2px; background:var(--good); transform-origin:left}
+.mchip.neg .mbar i{background:var(--crimson)}
+.mchip small{font-size:10px; color:var(--muted); font-family:var(--f-mono); margin-top:1px}
+.mchip.off{width:52px; opacity:.4; cursor:default; justify-items:center; text-align:center; padding:10px 0; box-shadow:none; background:transparent}
+.mchip.off::before, .mchip.off::after{display:none}
 .mchip.off:hover{transform:none; border-color:var(--line)}
+.mchip.fut{border-style:dashed}
 .seg.yseg{max-width:420px; padding:3px; margin-bottom:10px}
 .seg.yseg button{padding:6px 4px; font-size:13px; font-family:var(--f-mono)}
+.mchip.off{align-self:center}
 .mchip.today{border-color:var(--em-3); border-width:1.5px}
-.mchip.on{background:var(--em-2); border-color:var(--em-2); color:#fff; transform:translateY(-3px); box-shadow:0 12px 22px -12px var(--em-2)}
-.mchip.on small{color:rgba(255,255,255,.75)}
-.mchip.on .mb{background:rgba(255,255,255,.22)}
-.mchip.on .mb i{background:#fff}
-.enter .mchip .mb i{animation:growy .8s var(--ease) both; animation-delay:calc(var(--k) * 30ms + .1s)}
+.mchip.on{background:linear-gradient(135deg, var(--note-lo), var(--note) 55%, var(--note-hi)); border-color:var(--note); color:#fff; transform:translateY(-3px); box-shadow:0 14px 24px -12px var(--note)}
+.mchip.on::before{background:repeating-radial-gradient(circle, transparent 0 4px, rgba(255,255,255,.14) 4px 5px)}
+.mchip.on::after{border-color:rgba(255,255,255,.22)}
+.mchip.on b, .mchip.on .mv{color:#fff}
+.mchip.on.neg .mv{color:#FFB4A1}
+.mchip.on .mlab, .mchip.on small{color:rgba(255,255,255,.75)}
+.mchip.on .mbar{background:rgba(255,255,255,.2)}
+.mchip.on .mbar i{background:#9FEBC0}
+.mchip.on .mst{background:rgba(255,255,255,.18); color:#fff}
+.enter .mchip .mbar i{animation:growx .8s var(--ease) both; animation-delay:calc(var(--k) * 30ms + .1s)}
+@keyframes growx{from{transform:scaleX(0)}}
 @keyframes growy{from{transform:scaleY(0)}}
 /* Mi mes: ritmo hasta la quincena */
 .ritmo{background:var(--surface); border-radius:var(--r); box-shadow:var(--shadow); padding:16px 18px; margin-top:12px; display:grid; gap:12px; position:relative; overflow:hidden}
@@ -934,6 +963,18 @@ function ritmoCard(d, nm) {
     h('button', {type: 'button', class: 'savebtn', onclick: () => openAhorro()},
       ahorro > 0 ? ['Apartando ', h('b', {class: 'num'}, fmt(ahorro)), ' de ahorro este mes · cambiar'] : '+ Apartar algo para ahorrar cada mes'));
 }
+// tu nombre o alias para el saludo
+function openName() {
+  const inp = h('input', {type: 'text', maxlength: '30', placeholder: 'Tu nombre o apodo', value: S.config.name || null, 'aria-label': 'Nombre'});
+  const close = () => { scrim.remove(); document.removeEventListener('keydown', esc); };
+  const esc = e => { if (e.key === 'Escape') close(); };
+  const form = h('form', {class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tu nombre', onsubmit: e => { e.preventDefault(); const v = inp.value.trim().slice(0, 30); if (v) S.config.name = v; else delete S.config.name; saveConfig(); close(); render(); toast(v ? `¡Listo, ${v}!` : 'Listo'); }},
+    h('div', {class: 'inline', style: 'justify-content:space-between'}, h('h3', {}, '¿Cómo te llamo?'), h('button', {type: 'button', class: 'icon-btn', 'aria-label': 'Cerrar', onclick: close}, '×')),
+    inp, h('button', {class: 'primary', type: 'submit'}, 'Guardar'));
+  const scrim = h('div', {class: 'scrim', onclick: e => { if (e.target === scrim) close(); }}, form);
+  document.body.append(scrim); document.addEventListener('keydown', esc);
+  setTimeout(() => inp.focus(), 60);
+}
 // cuánto quieres guardar cada mes: se resta antes de calcular lo que puedes gastar
 function openAhorro() {
   const cur = +(S.config.ahorroMes || 0);
@@ -1059,6 +1100,10 @@ function viewMes() {
   const m = S.month, d = monthData(m);
   const frag = h('div', {});
   let i = 0;
+  const who = (S.config.name || '').trim();
+  frag.append(h('div', {class: 'hello'}, who
+    ? [h('span', {}, `¡Hola, ${who}!`), h('button', {type: 'button', class: 'xlink', onclick: openName, 'aria-label': 'Cambiar tu nombre'}, '✎')]
+    : h('button', {type: 'button', class: 'xlink', style: 'padding-left:0', onclick: openName}, '¿Cómo te llamo? Pon tu nombre')));
   frag.append(h('div', {class: 'monthbar'},
     h('button', {class: 'mnav', 'aria-label': 'Mes anterior', onclick: () => go(() => { S.month = addM(m, -1); S.dir = -1; S.editAmt = null; })}, '‹'),
     h('div', {class: 'mtitle'}, h('h2', {}, mName(m)),
@@ -1070,12 +1115,17 @@ function viewMes() {
   frag.append(yearSeg(sy, y => { S.stripYear = y; S.anim = false; render(); }));
   const strip = h('div', {class: 'mstrip', role: 'group', 'aria-label': 'Ir a un mes'});
   Array.from({length: 12}, (_, j) => mk(sy, j + 1)).forEach((k, n) => {
-    if (!inPlan.has(k)) { strip.append(h('span', {class: 'mchip off', title: 'Antes de empezar a usar la app'}, h('span', {class: 'mb'}), h('b', {}, MES3[n]), h('small', {}, String(sy)))); return; }
+    if (!inPlan.has(k)) { strip.append(h('span', {class: 'mchip off', title: 'Antes de empezar a usar la app'}, h('b', {}, MES3[n]), h('small', {}, String(sy)))); return; }
     const dd = monthData(k), v = k <= TODAY ? dd.income - dd.paid : dd.saldo, r = dd.income ? Math.max(0, Math.min(1, Math.abs(v) / dd.income)) : 0, pm = parseM(k);
-    strip.append(h('button', {type: 'button', class: 'mchip' + (k === m ? ' on' : '') + (k === TODAY ? ' today' : '') + (v < 0 ? ' neg' : ''), style: `--k:${n}`,
+    strip.append(h('button', {type: 'button', class: 'mchip' + (k === m ? ' on' : '') + (k === TODAY ? ' today' : '') + (k > TODAY ? ' fut' : '') + (v < 0 ? ' neg' : ''), style: `--k:${n}`,
       title: `${mName(k)}: ${v < 0 ? 'te pasas por' : 'libre'} ${fmt(Math.abs(v))}`, 'aria-current': k === m ? 'true' : null,
       onclick: () => { if (k !== m) go(() => { S.dir = k > m ? 1 : -1; S.month = k; S.editAmt = null; }); }},
-      h('span', {class: 'mb'}, h('i', {style: `height:${Math.max(8, r * 100)}%`})), h('b', {}, MES3[pm.m - 1]), h('small', {}, String(pm.y))));
+      h('span', {class: 'mtop'}, h('b', {}, MES3[pm.m - 1]),
+        k <= TODAY && dd.nPay ? h('i', {class: 'mst' + (dd.nPaid === dd.nPay ? ' ok' : ''), title: dd.nPaid === dd.nPay ? 'Todo pagado' : `${dd.nPaid} de ${dd.nPay} pagos`}, dd.nPaid === dd.nPay ? '✓' : `${dd.nPaid}/${dd.nPay}`) : k > TODAY ? h('i', {class: 'mst plan'}, 'plan') : null),
+      h('span', {class: 'mv num'}, (v < 0 ? '−' : '') + 'Q' + (Math.abs(v) >= 1000 ? (Math.abs(v) / 1000).toFixed(1).replace('.0', '') + 'k' : Math.round(Math.abs(v)))),
+      h('span', {class: 'mlab'}, v < 0 ? 'te pasas' : k < TODAY ? 'te sobró' : k === TODAY ? 'libre' : 'te queda'),
+      h('span', {class: 'mbar'}, h('i', {style: `width:${Math.max(6, r * 100)}%`})),
+      h('small', {}, String(pm.y))));
   });
   requestAnimationFrame(() => { const on = strip.querySelector('.on'); if (on) strip.scrollLeft = on.offsetLeft - strip.clientWidth / 2 + on.offsetWidth / 2; });
   frag.append(strip);
@@ -1797,7 +1847,7 @@ function viewFijos() {
   const siempre = items.filter(it => !it.debt && !it.to);
   const temporal = items.filter(it => !it.debt && it.to && !isEnded(it));
   const cuotas = items.filter(it => it.debt && !isEnded(it));
-  const ended = items.filter(isEnded);
+  let ended = items.filter(isEnded);
   const byCat = (a, b) => CATS.indexOf(catOf(a.cat)) - CATS.indexOf(catOf(b.cat)) || b.amount - a.amount;
 
   // resumen: un mes normal = lo de siempre + las cuotas que siguen activas
@@ -1818,7 +1868,7 @@ function viewFijos() {
     h('div', {class: 'lab'}, 'En un mes normal'),
     h('div', {class: 'sumgrid'},
       h('div', {}, h('div', {class: 'lab'}, 'Te entra ✎'), incEl),
-      h('div', {}, h('div', {class: 'lab'}, 'Pagas fijo'), h('div', {class: 'v num'}, counter('fx-out', normal))),
+      h('div', {}, h('div', {class: 'lab'}, sumCuotas > 0 ? 'Pagas (con cuotas)' : 'Pagas fijo'), h('div', {class: 'v num'}, counter('fx-out', normal))),
       h('div', {}, h('div', {class: 'lab'}, 'Te queda'), h('div', {class: 'v num free'}, counter('fx-free', free)))),
     h('div', {class: 'catbar', role: 'img', 'aria-label': cats.map(c => `${c.name} ${fmt(catTot[c.id])}`).join(', ')},
       ...cats.map(c => h('span', {style: `width:${catTot[c.id] / (normal || 1) * 100}%; background:${cv(c.c)}`, title: `${c.name}: ${fmt(catTot[c.id])}`}))),
@@ -1831,7 +1881,7 @@ function viewFijos() {
     return h('section', {class: 'sec'}, h('div', {class: 'sechead'}, h('h3', {}, title), aside ? h('span', {class: 'aside num'}, aside) : null), list);
   };
   // buscador: filtra los pagos por nombre en todas las listas
-  const nAll = siempre.length + temporal.length + cuotas.length + ended.length;
+  const nAll = siempre.length + temporal.length + ended.filter(it => !it.debt).length;
   if (nAll > 6) frag.append(col('R', h('div', {class: 'sec fsearch'}, h('input', {type: 'search', class: 'dsearch', style: 'width:100%', placeholder: 'Buscar un pago…', 'aria-label': 'Buscar un pago', oninput: e => {
     const q = e.target.value.trim().toLowerCase();
     for (const r of document.querySelectorAll('#view .frow')) r.hidden = !!q && !(r.querySelector('.name')?.textContent || '').toLowerCase().includes(q);
@@ -1839,10 +1889,13 @@ function viewFijos() {
   }}))));
   frag.append(col('R', section('Todos los meses', siempre.length ? `${fmt(sumSiempre)} al mes` : '', siempre, 'Todavía no tienes pagos de todos los meses.')));
   if (temporal.length) frag.append(col('R', section('Solo por un tiempo', '', temporal, '')));
-  frag.append(col('L', section('En cuotas', cuotas.length ? `Debes ${fmt(cuotas.reduce((a, it) => a + debtInfo(it).remaining, 0))}` : '', cuotas, 'No tienes compras en cuotas ahora. ¡Nítido!', true)));
+  if (cuotas.length) frag.append(col('L', h('section', {class: 'sec'}, h('button', {type: 'button', class: 'golink', onclick: () => { go(() => { S.tab = 'metas'; }); scrollTo(0, 0); }},
+    h('span', {class: 'badge', style: '--c:var(--s7)'}, cuotas.length),
+    h('span', {class: 'main'}, h('b', {}, `Tus compras en cuotas: ${fmt(sumCuotas)} al mes`), h('small', {}, 'Ya van sumadas arriba. Para verlas o marcarlas, ve a Cuotas y metas.')),
+    h('span', {class: 'chev'}, '›')))));
   frag.append(col('R', h('div', {class: 'addrow'},
-    h('button', {class: 'ghost', onclick: () => openFijo(null)}, '+ Pago fijo'),
-    h('button', {class: 'ghost', onclick: () => openSheet('cuotas')}, '+ Compra en cuotas'))));
+    h('button', {class: 'ghost', onclick: () => openFijo(null)}, '+ Pago fijo'))));
+  ended = ended.filter(it => !it.debt);
   if (ended.length) {
     const list = h('div', {class: 'list scrolly short'});
     ended.sort((a, b) => (b.to || '').localeCompare(a.to || '')).forEach(it => list.append(fijoRow(it, i++)));
