@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2026-12-31T16:53:35.771Z";</script>
+<script>window.MQ_BUILD = "2026-12-31T16:54:33.951Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -506,6 +506,14 @@ input:focus,select:focus{outline:2px solid var(--brand); outline-offset:0; borde
 .sheet h3{margin:0; font-family:var(--f-display); font-size:22px; font-weight:800}
 .sheet{border-top:5px solid var(--em-2)}
 /* la ventana de Agregar siempre del mismo tamaño; si no cabe, scroll por dentro y el botón Guardar siempre visible */
+/* iPhone: el campo de fecha tiene su propio ancho y se sale; aquí se ajusta a la ventana */
+input[type=date]{-webkit-appearance:none; appearance:none; display:block; width:100%; max-width:100%; min-width:0; min-height:44px; box-sizing:border-box; text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left; margin:0}
+input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
+.field{min-width:0}
+.sheet{overflow-x:hidden}
+/* iPhone hace zoom si la letra de un campo es menor a 16px: eso descuadra la pantalla */
+@media (max-width:820px){ input, select, textarea{font-size:16px !important} .bigamt input{font-size:40px !important} }
 /* teléfono: el título largo no empuja la X a otra línea */
 .sheet > .inline:first-child{flex-wrap:nowrap; align-items:flex-start}
 .sheet > .inline:first-child > :first-child{min-width:0}
