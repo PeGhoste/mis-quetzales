@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2026-12-31T16:50:05.123Z";</script>
+<script>window.MQ_BUILD = "2026-12-31T16:51:41.539Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -506,6 +506,9 @@ input:focus,select:focus{outline:2px solid var(--brand); outline-offset:0; borde
 .sheet h3{margin:0; font-family:var(--f-display); font-size:22px; font-weight:800}
 .sheet{border-top:5px solid var(--em-2)}
 /* la ventana de Agregar siempre del mismo tamaño; si no cabe, scroll por dentro y el botón Guardar siempre visible */
+/* la X para cerrar siempre se ve, en rojo */
+.sheet .icon-btn{background:var(--crimson-soft); color:var(--crimson); font-weight:700; font-size:22px; line-height:1}
+.sheet .icon-btn:hover{background:var(--crimson); color:#fff}
 .sheet.fixed{height:min(780px, 92vh); display:flex; flex-direction:column}
 .sheet.fixed > *{flex-shrink:0}
 .sticky-act{position:sticky; bottom:calc(-22px - env(safe-area-inset-bottom,0px)); z-index:3; display:grid; gap:6px; margin-top:auto; padding:12px 0 calc(22px + env(safe-area-inset-bottom,0px)); margin-bottom:calc(-22px - env(safe-area-inset-bottom,0px));
