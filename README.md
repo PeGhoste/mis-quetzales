@@ -8,7 +8,7 @@ Tus finanzas en quetzales: sueldo por quincenas, pagos fijos, compras en cuotas,
 - **iPhone:** abre el link en Safari → Compartir → "Agregar a pantalla de inicio".
 - **PC:** abre el link en Chrome o Edge → ícono de instalar en la barra de direcciones.
 
-Cada persona crea su cuenta con correo y contraseña. Los datos se guardan en Firebase y solo su dueño puede leerlos. La app funciona sin internet y sincroniza al volver la conexión. Cada semana guarda un respaldo automático.
+Los datos de cada persona se guardan solo en su teléfono: no hay cuentas ni servidor. Desde el botón "Respaldo" se descarga una copia (.json) para guardarla en iCloud o Drive, y en otro teléfono se sube con "Ya tengo un respaldo". La app funciona sin internet.
 
 ## Desarrollo
 

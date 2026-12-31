@@ -40,7 +40,75 @@
   };
   window.mq = {use: async n => n === 'db' ? dbReady : n === 'downloads' ? downloads : null};
 
-  if (!cfg) { onReady(() => showGate($('p', {class: 'gsub'}, 'La app todavía se está configurando. Vuelve en un rato.'))); return; }
+  if (!cfg) { startLocal(); return; }
+
+  // ---------- modo local: los datos viven en este teléfono (sin cuentas ni servidor) ----------
+  function startLocal() {
+    const KEY = 'mq-data';
+    let store;
+    try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { store = {}; }
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // que el sistema no lo borre
+    const subs = {};   // colección -> [callbacks]
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+    const coll = c => (store[c] = store[c] || {});
+    const docSnap = (c, d) => ({exists: d in coll(c), id: d, data: () => JSON.parse(JSON.stringify(coll(c)[d])), metadata: {hasPendingWrites: false}});
+    const colSnap = c => ({docs: Object.keys(coll(c)).map(id => ({id, data: () => JSON.parse(JSON.stringify(coll(c)[id]))}))});
+    const notify = c => setTimeout(() => (subs[c] || []).forEach(fn => fn()), 0);
+    const write = (c, d, v) => { if (v === undefined) delete coll(c)[d]; else coll(c)[d] = JSON.parse(JSON.stringify(v)); save(); notify(c); return Promise.resolve(); };
+    const docRef = (c, d) => ({
+      get: async () => docSnap(c, d),
+      set: v => write(c, d, v),
+      delete: () => write(c, d, undefined),
+      onSnapshot: cb => { const fn = () => cb(docSnap(c, d)); (subs[c] = subs[c] || []).push(fn); setTimeout(fn, 0); return () => { subs[c] = subs[c].filter(x => x !== fn); }; }
+    });
+    const colRef = c => ({
+      get: async () => colSnap(c),
+      doc: d => docRef(c, d),
+      onSnapshot: cb => { const fn = () => cb(colSnap(c)); (subs[c] = subs[c] || []).push(fn); setTimeout(fn, 0); return () => { subs[c] = subs[c].filter(x => x !== fn); }; }
+    });
+    const db = {doc: p => { const [c, d] = p.split('/'); return docRef(c, d); }, collection: colRef};
+    // otra pestaña abierta cambió los datos
+    addEventListener('storage', e => { if (e.key === KEY) { try { store = JSON.parse(e.newValue) || {}; } catch (er) {} Object.keys(subs).forEach(notify); } });
+
+    window.mq.local = true;
+    if (coll('app').config) { resolveDb(db); return; }
+    // en iPhone, Safari y la app de la pantalla de inicio guardan datos por separado: primero hay que instalarla
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (ios && !standalone && !sessionStorage.getItem('mq-safari')) {
+      onReady(() => showGate($('p', {class: 'gsub'}, 'Primero instálala en tu iPhone:'),
+        $('ol', {class: 'gsteps'}, $('li', {}, 'Toca ', $('b', {}, 'Compartir'), ' (el cuadro con la flecha ⬆) abajo en Safari.'), $('li', {}, 'Elige ', $('b', {}, '"Agregar a pantalla de inicio"'), ' y luego ', $('b', {}, 'Agregar'), '.'), $('li', {}, 'Abre ', $('b', {}, 'Quetzales'), ' desde tu pantalla de inicio.')),
+        $('p', {class: 'ghint'}, 'Tus datos se guardan dentro de la app instalada. Si empiezas aquí en Safari, no pasan a la app.'),
+        $('button', {class: 'glink', type: 'button', onclick: () => { sessionStorage.setItem('mq-safari', '1'); location.reload(); }}, 'Usarla en Safari de todos modos')));
+      return;
+    }
+    // la primera vez: tu sueldo, o subir un respaldo
+    onReady(() => {
+      const inc = $('input', {type: 'number', inputmode: 'decimal', min: '0', step: '0.01', placeholder: '0.00', 'aria-label': 'Sueldo al mes'});
+      const out = $('div', {class: 'gmsg'});
+      const file = $('input', {type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
+        const f = file.files[0]; if (!f) return;
+        try {
+          const b = JSON.parse(await f.text()); if (b.app !== 'mis-quetzales' || !b.config) throw 0;
+          store = {app: {config: b.config}, pagos: {}, movs: {}};
+          for (const [m, ids] of Object.entries(b.pagos || {})) store.pagos[m] = {ids};
+          for (const x of b.movs || []) { const {id, ...rest} = x; store.movs[id] = rest; }
+          save(); hideGate(); resolveDb(db);
+        } catch (e) { out.textContent = 'Ese archivo no es un respaldo de Mis Quetzales.'; }
+        file.value = '';
+      }});
+      const d = new Date(), month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      showGate($('p', {class: 'gsub'}, '¡Bienvenido! Para empezar, ¿cuánto te cae de sueldo al mes (ya con descuentos)?'),
+        $('form', {class: 'gform2', onsubmit: e => {
+          e.preventDefault(); const v = Math.round((+inc.value || 0) * 100) / 100;
+          if (!(v > 0)) { out.textContent = 'Escribe tu sueldo del mes.'; return; }
+          store = {app: {config: {income: v, items: [], goals: [], cobros: {}, planStart: month, planEnd: '2030-12'}}, pagos: {}, movs: {}};
+          save(); hideGate(); resolveDb(db);
+        }}, $('div', {class: 'bigamt'}, $('span', {}, 'Q'), inc), $('button', {class: 'primary', type: 'submit'}, 'Empezar')),
+        $('button', {class: 'ghost', type: 'button', onclick: () => file.click()}, 'Ya tengo un respaldo (.json)'), file,
+        $('p', {class: 'ghint'}, 'Tus datos se guardan solo en este teléfono: nadie más los ve. Descarga un respaldo de vez en cuando (botón "Respaldo") y guárdalo en iCloud o Drive.'),
+        out, installHint());
+    });
+  }
 
   firebase.initializeApp(cfg);
   const auth = firebase.auth(), fs = firebase.firestore();
