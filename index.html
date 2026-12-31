@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2026-12-31T16:48:47.892Z";</script>
+<script>window.MQ_BUILD = "2026-12-31T16:50:05.123Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -505,6 +505,16 @@ input:focus,select:focus{outline:2px solid var(--brand); outline-offset:0; borde
 @keyframes up{from{transform:translateY(70px) scale(.97); opacity:.2}}
 .sheet h3{margin:0; font-family:var(--f-display); font-size:22px; font-weight:800}
 .sheet{border-top:5px solid var(--em-2)}
+/* la ventana de Agregar siempre del mismo tamaño; si no cabe, scroll por dentro y el botón Guardar siempre visible */
+.sheet.fixed{height:min(780px, 92vh); display:flex; flex-direction:column}
+.sheet.fixed > *{flex-shrink:0}
+.sticky-act{position:sticky; bottom:calc(-22px - env(safe-area-inset-bottom,0px)); z-index:3; display:grid; gap:6px; margin-top:auto; padding:12px 0 calc(22px + env(safe-area-inset-bottom,0px)); margin-bottom:calc(-22px - env(safe-area-inset-bottom,0px));
+  background:linear-gradient(to bottom, transparent, var(--surface) 14px)}
+/* barra de scroll delgada y dentro de las esquinas redondeadas */
+.sheet::-webkit-scrollbar{width:10px}
+.sheet::-webkit-scrollbar-track{background:transparent; margin-block:30px}
+.sheet::-webkit-scrollbar-thumb{background:var(--line); border-radius:8px; border:3px solid transparent; background-clip:padding-box}
+.sheet::-webkit-scrollbar-thumb:hover{background:var(--muted); background-clip:padding-box}
 .seg{position:relative; display:flex; background:var(--surface-2); border-radius:14px; padding:4px; gap:4px}
 .seg button{flex:1; border:0; background:transparent; padding:10px 6px; border-radius:11px; font-weight:800; color:var(--ink-2); transition:all .25s var(--ease)}
 .seg button[aria-pressed="true"]{background:var(--surface); color:var(--ink); box-shadow:var(--shadow)}
@@ -2206,7 +2216,7 @@ function openSheet(startType, edit) {
     if (ex) delMov(ex);
     else { S.config.items = S.config.items.filter(x => x.id !== ei.id); saveConfig(); render(); toast('Compra en cuotas borrada'); }
   }}, ex ? (ex.type === 'mover' ? 'Borrar este movimiento' : ex.type === 'ingreso' ? 'Borrar este ingreso' : 'Borrar este gasto') : 'Borrar esta compra') : null;
-  const form = h('form', {class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title.textContent || 'Agregar', onsubmit: e => {
+  const form = h('form', {class: 'sheet fixed', role: 'dialog', 'aria-modal': 'true', 'aria-label': title.textContent || 'Agregar', onsubmit: e => {
     e.preventDefault();
     const v = +amt.value; if (!(v > 0)) { amt.focus(); toast('Escribe el monto.'); return; }
     if (type === 'cuotas') {
@@ -2250,8 +2260,7 @@ function openSheet(startType, edit) {
     amtLabel, mp.seg, h('div', {class: 'bigamt'}, mp.sym, amt), mp.fxRow, quick,
     h('label', {class: 'field'}, 'Descripción', name),
     cuotaFields, moveField, payField, catField, dateField,
-    h('button', {class: 'primary', type: 'submit'}, editing ? 'Guardar cambios' : 'Guardar'),
-    delBtn);
+    h('div', {class: 'sticky-act'}, h('button', {class: 'primary', type: 'submit'}, editing ? 'Guardar cambios' : 'Guardar'), delBtn));
   const scrim = h('div', {class: 'scrim', onclick: e => { if (e.target === scrim) close(); }}, form);
   setType(type);
   document.body.append(scrim); document.addEventListener('keydown', esc);
