@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2026-12-31T16:51:41.539Z";</script>
+<script>window.MQ_BUILD = "2026-12-31T16:53:35.771Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -506,6 +506,22 @@ input:focus,select:focus{outline:2px solid var(--brand); outline-offset:0; borde
 .sheet h3{margin:0; font-family:var(--f-display); font-size:22px; font-weight:800}
 .sheet{border-top:5px solid var(--em-2)}
 /* la ventana de Agregar siempre del mismo tamaño; si no cabe, scroll por dentro y el botón Guardar siempre visible */
+/* teléfono: el título largo no empuja la X a otra línea */
+.sheet > .inline:first-child{flex-wrap:nowrap; align-items:flex-start}
+.sheet > .inline:first-child > :first-child{min-width:0}
+.sheet > .inline:first-child .icon-btn{flex:none}
+@media (max-width:520px){
+  .sheet h3{font-size:20px}
+  .sheet .two:has(.mpick){grid-template-columns:minmax(0,1fr)}
+  .brand{font-size:18px; white-space:nowrap}
+  .logo{width:32px; height:32px; font-size:16px}
+  .hero .pocket .pv{font-size:clamp(26px, 9.5cqi, 40px)}
+  .hero .ring{width:68px; height:68px; top:52px; right:16px}
+  .hero .ring .lbl b{font-size:15px}
+  .hero .ring .lbl span{font-size:10px}
+  .hero .pockets{padding-right:76px}
+  .fab{padding:13px 18px; font-size:15px}
+}
 /* la X para cerrar siempre se ve, en rojo */
 .sheet .icon-btn{background:var(--crimson-soft); color:var(--crimson); font-weight:700; font-size:22px; line-height:1}
 .sheet .icon-btn:hover{background:var(--crimson); color:#fff}
