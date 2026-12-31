@@ -651,6 +651,7 @@ input:focus,select:focus{outline:2px solid var(--brand); outline-offset:0; borde
   .row{min-height:56px; padding-block:10px}
   .chart svg{max-height:300px}
   /* long lists scroll inside their card so both columns stay even */
+  .list.scrolly.short{max-height:min(250px, calc(100vh - 260px))}
   .list.scrolly{max-height:min(470px, calc(100vh - 260px)); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent}
 }
 @media (min-width:1480px){
@@ -1822,8 +1823,8 @@ function viewFijos() {
       ...cats.map(c => h('span', {style: `width:${catTot[c.id] / (normal || 1) * 100}%; background:${cv(c.c)}`, title: `${c.name}: ${fmt(catTot[c.id])}`}))),
     h('div', {class: 'catleg'}, ...cats.map(c => h('span', {}, h('span', {class: 'dot', style: `background:${cv(c.c)}; margin-right:5px`}), `${c.name} ${fmt0(catTot[c.id])}`)))), i++)));
 
-  const section = (title, aside, arr, empty) => {
-    const list = h('div', {class: 'list scrolly'});
+  const section = (title, aside, arr, empty, short) => {
+    const list = h('div', {class: 'list scrolly' + (short ? ' short' : '')});
     if (!arr.length) list.append(h('div', {class: 'empty'}, empty));
     arr.sort(byCat).forEach(it => list.append(fijoRow(it, i++)));
     return h('section', {class: 'sec'}, h('div', {class: 'sechead'}, h('h3', {}, title), aside ? h('span', {class: 'aside num'}, aside) : null), list);
@@ -1837,12 +1838,12 @@ function viewFijos() {
   }}))));
   frag.append(col('R', section('Todos los meses', siempre.length ? `${fmt(sumSiempre)} al mes` : '', siempre, 'Todavía no tienes pagos de todos los meses.')));
   if (temporal.length) frag.append(col('R', section('Solo por un tiempo', '', temporal, '')));
-  frag.append(col('L', section('En cuotas', cuotas.length ? `Debes ${fmt(cuotas.reduce((a, it) => a + debtInfo(it).remaining, 0))}` : '', cuotas, 'No tienes compras en cuotas ahora. ¡Nítido!')));
+  frag.append(col('L', section('En cuotas', cuotas.length ? `Debes ${fmt(cuotas.reduce((a, it) => a + debtInfo(it).remaining, 0))}` : '', cuotas, 'No tienes compras en cuotas ahora. ¡Nítido!', true)));
   frag.append(col('R', h('div', {class: 'addrow'},
     h('button', {class: 'ghost', onclick: () => openFijo(null)}, '+ Pago fijo'),
     h('button', {class: 'ghost', onclick: () => openSheet('cuotas')}, '+ Compra en cuotas'))));
   if (ended.length) {
-    const list = h('div', {class: 'list'});
+    const list = h('div', {class: 'list scrolly short'});
     ended.sort((a, b) => (b.to || '').localeCompare(a.to || '')).forEach(it => list.append(fijoRow(it, i++)));
     frag.append(col('L', h('section', {class: 'sec'}, h('details', {class: 'oldies'}, h('summary', {}, `Ya terminados (${ended.length})`), list))));
   }
