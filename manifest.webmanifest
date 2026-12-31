@@ -1,0 +1,17 @@
+{
+  "name": "Mis Quetzales",
+  "short_name": "Quetzales",
+  "description": "Tus finanzas en quetzales: sueldo, pagos fijos, cuotas y gastos del día.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ECEFE7",
+  "theme_color": "#1C5541",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

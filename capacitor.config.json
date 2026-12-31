@@ -1,0 +1,12 @@
+{
+  "appId": "com.peghoste.misquetzales",
+  "appName": "Mis Quetzales",
+  "webDir": "www",
+  "server": {
+    "url": "https://peghoste.github.io/mis-quetzales/",
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#ECEFE7"
+  }
+}

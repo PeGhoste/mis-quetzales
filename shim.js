@@ -1,0 +1,130 @@
+// Conecta la app con Firebase: cuenta de cada persona, base de datos, modo sin internet y descargas.
+// La app pide sus servicios con window.mq.use('db') / ('downloads'); aquí se los damos.
+(function () {
+  const cfg = window.MQ_FIREBASE;
+  const $ = (tag, attrs, ...kids) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v; else if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
+    return el;
+  };
+  const month = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+  // pantalla que tapa la app mientras entras o creas tu cuenta
+  const gate = $('div', {class: 'gate', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Entrar'});
+  const showGate = (...kids) => { gate.replaceChildren($('div', {class: 'gcard'}, $('div', {class: 'gbrand'}, $('span', {class: 'logo'}, $('b', {}, 'Q')), 'Mis Quetzales'), ...kids)); if (!gate.isConnected) document.body.append(gate); };
+  const hideGate = () => gate.remove();
+  const onReady = fn => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', fn) : fn();
+
+  let resolveDb; const dbReady = new Promise(r => { resolveDb = r; });
+  const downloads = {
+    async save({filename, data}) {
+      const C = window.Capacitor;
+      if (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins.Filesystem && C.Plugins.Share) {
+        const w = await C.Plugins.Filesystem.writeFile({path: filename, data, directory: 'CACHE', encoding: 'utf8'});
+        try { await C.Plugins.Share.share({title: filename, files: [w.uri]}); } catch (e) { throw {code: 'cancelled'}; }
+        return;
+      }
+      const file = new File([data], filename, {type: 'application/json'});
+      if (navigator.canShare && navigator.canShare({files: [file]})) {
+        try { await navigator.share({files: [file], title: filename}); } catch (e) { throw {code: 'cancelled'}; }
+        return;
+      }
+      const a = $('a', {href: URL.createObjectURL(file), download: filename}); document.body.append(a); a.click(); a.remove();
+    }
+  };
+  window.mq = {use: async n => n === 'db' ? dbReady : n === 'downloads' ? downloads : null};
+
+  if (!cfg) { onReady(() => showGate($('p', {class: 'gsub'}, 'La app todavía se está configurando. Vuelve en un rato.'))); return; }
+
+  firebase.initializeApp(cfg);
+  const auth = firebase.auth(), fs = firebase.firestore();
+  fs.enablePersistence({synchronizeTabs: true}).catch(() => {});   // funciona sin internet y sube los cambios al volver
+
+  const ERR = {
+    'auth/invalid-credential': 'Correo o contraseña incorrectos.', 'auth/wrong-password': 'Correo o contraseña incorrectos.', 'auth/user-not-found': 'No hay ninguna cuenta con ese correo.',
+    'auth/email-already-in-use': 'Ya existe una cuenta con ese correo. Toca "Entrar".', 'auth/weak-password': 'La contraseña necesita al menos 6 caracteres.',
+    'auth/invalid-email': 'Ese correo no es válido.', 'auth/network-request-failed': 'No hay internet. Para entrar la primera vez necesitas conexión.',
+    'auth/too-many-requests': 'Demasiados intentos. Espera un momento.', 'auth/missing-password': 'Escribe tu contraseña.'
+  };
+  function loginForm(msg) {
+    const em = $('input', {type: 'email', autocomplete: 'email', placeholder: 'tu@correo.com', 'aria-label': 'Correo'});
+    const pw = $('input', {type: 'password', autocomplete: 'current-password', placeholder: 'Contraseña', 'aria-label': 'Contraseña'});
+    const out = $('div', {class: 'gmsg'}, msg || '');
+    const run = async (fn, ok) => { out.textContent = 'Un momento…'; try { await fn(); if (ok) out.textContent = ok; } catch (e) { out.textContent = ERR[e.code] || 'Algo salió mal. Intenta otra vez.'; } };
+    showGate($('p', {class: 'gsub'}, 'Tus finanzas, en quetzales. Cada quien con su cuenta: nadie más ve tus datos.'),
+      $('form', {class: 'gform2', onsubmit: e => { e.preventDefault(); run(() => auth.signInWithEmailAndPassword(em.value.trim(), pw.value)); }},
+        em, pw,
+        $('button', {class: 'primary', type: 'submit'}, 'Entrar'),
+        $('button', {class: 'ghost', type: 'button', onclick: () => run(() => auth.createUserWithEmailAndPassword(em.value.trim(), pw.value))}, 'Crear cuenta nueva'),
+        $('button', {class: 'glink', type: 'button', onclick: () => em.value.trim() ? run(() => auth.sendPasswordResetEmail(em.value.trim()), 'Te mandé un correo para cambiar tu contraseña.') : (out.textContent = 'Escribe tu correo primero.')}, 'Olvidé mi contraseña')),
+      out, installHint());
+  }
+  // cómo instalarla, según el teléfono
+  function installHint() {
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    if (standalone) return null;
+    if (ios) return $('p', {class: 'ghint'}, 'En iPhone: toca Compartir ', $('b', {}, '⬆'), ' y luego ', $('b', {}, '"Agregar a pantalla de inicio"'), '.');
+    if (android) return $('p', {class: 'ghint'}, 'En Android: ', $('a', {href: 'https://github.com/PeGhoste/mis-quetzales/releases/latest/download/MisQuetzales.apk'}, 'descarga la app (APK)'), ' o usa el menú ⋮ → "Instalar app".');
+    return null;
+  }
+  // la primera vez: tu sueldo, o subir un respaldo
+  function welcome(uid) {
+    return new Promise(done => {
+      const base = fs.collection('users').doc(uid);
+      const inc = $('input', {type: 'number', inputmode: 'decimal', min: '0', step: '0.01', placeholder: '0.00', 'aria-label': 'Sueldo al mes'});
+      const out = $('div', {class: 'gmsg'});
+      const file = $('input', {type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
+        const f = file.files[0]; if (!f) return; out.textContent = 'Subiendo tu respaldo…';
+        try {
+          const b = JSON.parse(await f.text()); if (b.app !== 'mis-quetzales' || !b.config) throw 0;
+          let batch = fs.batch(), n = 0;
+          const put = (ref, data) => { batch.set(ref, data); if (++n % 400 === 0) { const b2 = batch; batch = fs.batch(); return b2.commit(); } };
+          await put(base.collection('app').doc('config'), b.config);
+          for (const [m, ids] of Object.entries(b.pagos || {})) await put(base.collection('pagos').doc(m), {ids});
+          for (const x of b.movs || []) { const {id, ...rest} = x; await put(base.collection('movs').doc(id), rest); }
+          await batch.commit(); done();
+        } catch (e) { out.textContent = 'Ese archivo no es un respaldo de Mis Quetzales.'; }
+        file.value = '';
+      }});
+      showGate($('p', {class: 'gsub'}, '¡Bienvenido! Para empezar, ¿cuánto te cae de sueldo al mes (ya con descuentos)?'),
+        $('form', {class: 'gform2', onsubmit: async e => {
+          e.preventDefault(); const v = Math.round((+inc.value || 0) * 100) / 100;
+          if (!(v > 0)) { out.textContent = 'Escribe tu sueldo del mes.'; return; }
+          out.textContent = 'Un momento…';
+          await base.collection('app').doc('config').set({income: v, items: [], goals: [], cobros: {}, planStart: month(), planEnd: '2030-12'});
+          done();
+        }}, $('div', {class: 'bigamt'}, $('span', {}, 'Q'), inc), $('button', {class: 'primary', type: 'submit'}, 'Empezar')),
+        $('button', {class: 'ghost', type: 'button', onclick: () => file.click()}, 'Ya tengo un respaldo (.json)'), file,
+        $('p', {class: 'ghint'}, 'Después agregas tus pagos fijos (luz, teléfono, tarjetas…) en "Pagos fijos".'), out);
+    });
+  }
+  // botón para salir de la cuenta, junto a "Respaldo"
+  function addLogout(user) {
+    onReady(() => {
+      const bk = document.getElementById('bkbtn'); if (!bk || document.getElementById('outbtn')) return;
+      bk.after($('button', {type: 'button', class: 'bkbtn', id: 'outbtn', title: `Salir (${user.email})`, 'aria-label': 'Cerrar sesión', onclick: async () => { await auth.signOut(); location.reload(); }},
+        $('span', {}, 'Salir')));
+    });
+  }
+
+  let started = false;
+  auth.onAuthStateChanged(async user => {
+    if (!user) { if (started) location.reload(); else onReady(() => loginForm()); return; }
+    if (started) return; started = true;
+    const base = fs.collection('users').doc(user.uid);
+    let snap = null; try { snap = await base.collection('app').doc('config').get(); } catch (e) {}
+    if (snap && !snap.exists) await welcome(user.uid);
+    hideGate(); addLogout(user);
+    resolveDb({
+      doc: p => { const [c, d] = p.split('/'); return base.collection(c).doc(d); },
+      collection: n => base.collection(n)
+    });
+  });
+})();

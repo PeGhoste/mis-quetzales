@@ -1,0 +1,7 @@
+node_modules/
+android/
+*.keystore
+*.jks
+.firebase/
+app.html
+build.js
