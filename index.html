@@ -1823,11 +1823,18 @@ function viewFijos() {
     h('div', {class: 'catleg'}, ...cats.map(c => h('span', {}, h('span', {class: 'dot', style: `background:${cv(c.c)}; margin-right:5px`}), `${c.name} ${fmt0(catTot[c.id])}`)))), i++)));
 
   const section = (title, aside, arr, empty) => {
-    const list = h('div', {class: 'list'});
+    const list = h('div', {class: 'list scrolly'});
     if (!arr.length) list.append(h('div', {class: 'empty'}, empty));
     arr.sort(byCat).forEach(it => list.append(fijoRow(it, i++)));
     return h('section', {class: 'sec'}, h('div', {class: 'sechead'}, h('h3', {}, title), aside ? h('span', {class: 'aside num'}, aside) : null), list);
   };
+  // buscador: filtra los pagos por nombre en todas las listas
+  const nAll = siempre.length + temporal.length + cuotas.length + ended.length;
+  if (nAll > 6) frag.append(col('R', h('div', {class: 'sec fsearch'}, h('input', {type: 'search', class: 'dsearch', style: 'width:100%', placeholder: 'Buscar un pago…', 'aria-label': 'Buscar un pago', oninput: e => {
+    const q = e.target.value.trim().toLowerCase();
+    for (const r of document.querySelectorAll('#view .frow')) r.hidden = !!q && !(r.querySelector('.name')?.textContent || '').toLowerCase().includes(q);
+    if (q) for (const d of document.querySelectorAll('#view details.oldies')) d.open = true;
+  }}))));
   frag.append(col('R', section('Todos los meses', siempre.length ? `${fmt(sumSiempre)} al mes` : '', siempre, 'Todavía no tienes pagos de todos los meses.')));
   if (temporal.length) frag.append(col('R', section('Solo por un tiempo', '', temporal, '')));
   frag.append(col('L', section('En cuotas', cuotas.length ? `Debes ${fmt(cuotas.reduce((a, it) => a + debtInfo(it).remaining, 0))}` : '', cuotas, 'No tienes compras en cuotas ahora. ¡Nítido!')));
