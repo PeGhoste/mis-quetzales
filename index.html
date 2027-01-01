@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2027-01-01T18:54:52.525Z";</script>
+<script>window.MQ_BUILD = "2027-01-01T18:55:17.737Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -1804,6 +1804,7 @@ function viewAnio() {
     h('td', {class: 'num', style: r.d.saldo < 0 ? 'color:var(--crimson)' : ''}, fmt(r.d.saldo)), h('td', {class: 'num'}, fmt(r.acc)),
     h('td', {}, r.d.nPay ? (r.d.nPaid === r.d.nPay ? h('span', {class: 'st ok'}, '✓ Todo pagado') : r.d.nPaid ? h('span', {class: 'st wait'}, `${r.d.nPaid}/${r.d.nPay}`) : h('span', {class: 'chip'}, 'Pendiente')) : '')));
   frag.append(rise(h('section', {class: 'sec'}, h('div', {class: 'sechead'}, h('h3', {}, 'Mes a mes'), h('span', {class: 'aside'}, 'Toca un mes para abrirlo')),
+    yearSeg(yr, y => { go(() => { S.dir = y > yr ? 1 : -1; S.year = y; }); scrollTo(0, 0); }),
     h('p', {class: 'hint', style: 'margin:0 2px 8px'}, '"Te sobró" es lo que entró menos lo que salió ese mes. "Llevas juntado" suma lo que te ha sobrado desde que empezaste.'),
     h('div', {class: 'tablewrap'}, h('table', {}, h('thead', {}, h('tr', {}, ...['Mes','Entró','Salió','Te sobró','Llevas juntado','Pagos'].map(t => h('th', {}, t)))), tb))), i++));
   return frag;
