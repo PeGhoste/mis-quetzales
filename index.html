@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2027-01-01T18:41:01.382Z";</script>
+<script>window.MQ_BUILD = "2027-01-01T18:43:44.161Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -626,7 +626,24 @@ input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
 .mchip small{font-size:10.5px}
 .mchip .mst{font-size:10.5px}
 .mchip.off{width:60px; padding:14px 0; box-shadow:none}
-@media (max-width:520px){ .mchip{width:104px; padding:11px 12px 10px} .mchip .mv{font-size:19px} }
+.mchip .mfull, .mchip .mx{display:none}
+/* teléfono: gastos sueltos con scroll propio si son muchos */
+@media (max-width:999px){ .list.mscroll{max-height:440px; overflow-y:auto; overscroll-behavior:contain} }
+@media (max-width:520px){
+  .mstrip.swipe{scroll-snap-type:x mandatory; gap:10px; padding:8px 16px 14px; margin-inline:-16px; -webkit-mask:none; mask:none}
+  .mstrip.swipe .mchip{flex:0 0 100%; width:auto; scroll-snap-align:center; scroll-snap-stop:always; padding:14px 16px 13px; gap:4px}
+  .mstrip.swipe .mchip:hover{transform:none}
+  .mstrip.swipe .mchip.on{transform:none}
+  .mstrip.swipe .mchip b{font-size:18px}
+  .mstrip.swipe .mchip .mfull{display:inline; font-size:18px}
+  .mstrip.swipe .mchip .mv{font-size:30px; margin-top:4px}
+  .mstrip.swipe .mchip .mlab{font-size:12.5px}
+  .mstrip.swipe .mchip .mbar{height:6px}
+  .mstrip.swipe .mchip .mx{display:block; font-size:12.5px; color:var(--muted); font-weight:600; margin-top:4px}
+  .mstrip.swipe .mchip.on .mx{color:rgba(255,255,255,.8)}
+  .mstrip.swipe .mchip small{display:none}
+  .mstrip.swipe .mchip::before{width:120px; height:120px; right:-40px; bottom:-40px}
+}
 /* botones de categoría de Gastos sueltos: con fondo propio, no el de la página */
 .qadd button{background:var(--surface); border-style:solid; box-shadow:var(--shadow)}
 .gmini{display:grid; gap:8px}
@@ -1220,22 +1237,44 @@ function viewMes() {
   // all the months of the plan, each with a bar of how much stays free
   if (S.stripFor !== m) { S.stripFor = m; S.stripYear = null; }
   const sy = S.stripYear || +m.slice(0, 4), inPlan = new Set(planMonths());
-  frag.append(yearSeg(sy, y => { S.stripYear = y; S.anim = false; render(); }));
-  const strip = h('div', {class: 'mstrip', role: 'group', 'aria-label': 'Ir a un mes'});
-  Array.from({length: 12}, (_, j) => mk(sy, j + 1)).forEach((k, n) => {
+  const phone = matchMedia('(max-width: 520px)').matches;
+  frag.append(yearSeg(sy, y => {
+    if (!phone) { S.stripYear = y; S.anim = false; render(); return; }
+    const pm0 = planMonths(), target = [mk(y, parseM(m).m), ...pm0.filter(k => +k.slice(0, 4) === y)].find(k => inPlan.has(k));
+    if (target && target !== m) go(() => { S.dir = target > m ? 1 : -1; S.month = target; S.editAmt = null; });
+  }));
+  const strip = h('div', {class: 'mstrip' + (phone ? ' swipe' : ''), role: 'group', 'aria-label': 'Ir a un mes'});
+  (phone ? planMonths() : Array.from({length: 12}, (_, j) => mk(sy, j + 1))).forEach((k, n) => {
+    n = parseM(k).m - 1;
     if (!inPlan.has(k)) { strip.append(h('span', {class: 'mchip off', title: 'Antes de empezar a usar la app'}, h('b', {}, MES3[n]), h('small', {}, String(sy)))); return; }
     const dd = monthData(k), v = k <= TODAY ? dd.income - dd.paid : dd.saldo, r = dd.income ? Math.max(0, Math.min(1, Math.abs(v) / dd.income)) : 0, pm = parseM(k);
-    strip.append(h('button', {type: 'button', class: 'mchip' + (k === m ? ' on' : '') + (k === TODAY ? ' today' : '') + (k > TODAY ? ' fut' : '') + (v < 0 ? ' neg' : ''), style: `--k:${n}`,
+    strip.append(h('button', {type: 'button', 'data-m': k, class: 'mchip' + (k === m ? ' on' : '') + (k === TODAY ? ' today' : '') + (k > TODAY ? ' fut' : '') + (v < 0 ? ' neg' : ''), style: `--k:${n}`,
       title: `${mName(k)}: ${v < 0 ? 'te pasas por' : 'libre'} ${fmt(Math.abs(v))}`, 'aria-current': k === m ? 'true' : null,
       onclick: () => { if (k !== m) go(() => { S.dir = k > m ? 1 : -1; S.month = k; S.editAmt = null; }); }},
-      h('span', {class: 'mtop'}, h('b', {}, MES3[pm.m - 1]),
+      h('span', {class: 'mtop'}, h('b', {}, MES3[pm.m - 1], h('span', {class: 'mfull'}, MESES[pm.m - 1].slice(3) + ' ' + pm.y)),
         k <= TODAY && dd.nPay ? h('i', {class: 'mst' + (dd.nPaid === dd.nPay ? ' ok' : ''), title: dd.nPaid === dd.nPay ? 'Todo pagado' : `${dd.nPaid} de ${dd.nPay} pagos`}, dd.nPaid === dd.nPay ? '✓' : `${dd.nPaid}/${dd.nPay}`) : k > TODAY ? h('i', {class: 'mst plan'}, 'plan') : null),
       h('span', {class: 'mv num'}, (v < 0 ? '−' : '') + 'Q' + (Math.abs(v) >= 1000 ? (Math.abs(v) / 1000).toFixed(1).replace('.0', '') + 'k' : Math.round(Math.abs(v)))),
       h('span', {class: 'mlab'}, v < 0 ? 'te pasas' : k < TODAY ? 'te sobró' : k === TODAY ? 'libre' : 'te queda'),
       h('span', {class: 'mbar'}, h('i', {style: `width:${Math.max(6, r * 100)}%`})),
+      h('span', {class: 'mx num'}, `Entra ${fmt0(dd.income)} · sale ${fmt0(k <= TODAY ? dd.paid : dd.gastos)}`, dd.nPay ? ` · ${dd.nPaid}/${dd.nPay} pagos` : ''),
       h('small', {}, String(pm.y))));
   });
-  requestAnimationFrame(() => { const on = strip.querySelector('.on'); if (on) strip.scrollLeft = on.offsetLeft - strip.clientWidth / 2 + on.offsetWidth / 2; });
+  let prog = true;
+  requestAnimationFrame(() => { const on = strip.querySelector('.on'); if (on) strip.scrollLeft = on.offsetLeft - strip.clientWidth / 2 + on.offsetWidth / 2; setTimeout(() => { prog = false; }, 300); });
+  if (phone) {
+    // al soltar el dedo sobre otro mes, lo abre
+    let t = null;
+    strip.addEventListener('scroll', () => {
+      if (prog || !strip.isConnected) return; clearTimeout(t);
+      t = setTimeout(() => {
+        const mid = strip.scrollLeft + strip.clientWidth / 2;
+        let best = null, bd = 1e9;
+        for (const c of strip.querySelectorAll('.mchip[data-m]')) { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = c; } }
+        const k = best && best.dataset.m; if (!strip.isConnected) return;
+        if (k && k !== S.month) { S.dir = k > S.month ? 1 : -1; S.month = k; S.editAmt = null; S.anim = true; render(); }
+      }, 160);
+    }, {passive: true});
+  }
   frag.append(strip);
 
   // hero
@@ -1320,7 +1359,7 @@ function viewMes() {
     h('p', {class: 'hint'}, 'Toca la casilla para marcar un pago. Toca el monto para cambiarlo solo en este mes.'))));
 
   // movimientos
-  const ml = h('div', {class: 'list scrolly'});
+  const ml = h('div', {class: 'list scrolly mscroll'});
   const movs = [...d.movs].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   if (!movs.length) ml.append(h('div', {class: 'empty'}, 'Todavía no anotas gastos sueltos este mes. Usa ', h('b', {}, '+ Agregar'), ' para el Uber, la comida, un juego o unos audífonos.'));
   movs.forEach((x, k) => {
