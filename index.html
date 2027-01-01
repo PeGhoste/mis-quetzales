@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2026-12-31T16:54:33.951Z";</script>
+<script>window.MQ_BUILD = "2027-01-01T18:41:01.382Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -176,6 +176,11 @@ button{cursor:pointer}
 [hidden]{display:none!important}
 .cuotaman summary{cursor:pointer; font-size:13px; font-weight:700; color:var(--ink-2)}
 .cuotaman[open]{display:grid; gap:8px}
+.remlist{display:grid; gap:6px}
+.remrow{display:grid; grid-template-columns:minmax(0,1fr) 130px 34px; gap:8px; align-items:center}
+.remrow .rm{font-weight:700; text-transform:capitalize; min-width:0}
+.remrow .rq{display:flex; align-items:center; gap:4px; font-weight:800; color:var(--muted)}
+.remrow .rq input{padding:8px 10px}
 
 /* Hero: the billete */
 .hero{position:relative; overflow:hidden; border-radius:22px; padding:20px 24px 22px; color:#fff; isolation:isolate;
@@ -603,6 +608,27 @@ input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
 .mchip.off::before, .mchip.off::after{display:none}
 .mchip.off:hover{transform:none; border-color:var(--line)}
 .mchip.fut{border-style:dashed}
+/* si la tarjeta del banco es angosta, banco y efectivo van uno debajo del otro */
+@container (max-width: 440px){
+  .hero .pockets{grid-template-columns:minmax(0,1fr); gap:10px}
+  .hero .pocket{padding-right:0}
+  .hero .pocket + .pocket{padding:0; border-left:0}
+  .hero .pocket .pv{font-size:clamp(28px, 12cqi, 46px)}
+}
+/* tarjetas de mes más grandes, y la tira con aire para que la primera no quede cortada */
+.mstrip{gap:10px; padding:10px 20px 16px; margin-inline:-4px; -webkit-mask:linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent); mask:linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent)}
+.mchip{width:118px; padding:12px 14px 11px; border-radius:18px; gap:3px; box-shadow:var(--shadow)}
+.mchip::after{border-radius:15px}
+.mchip b{font-size:16px}
+.mchip .mv{font-size:22px; margin-top:6px}
+.mchip .mlab{font-size:11.5px}
+.mchip .mbar{height:5px; margin-top:7px}
+.mchip small{font-size:10.5px}
+.mchip .mst{font-size:10.5px}
+.mchip.off{width:60px; padding:14px 0; box-shadow:none}
+@media (max-width:520px){ .mchip{width:104px; padding:11px 12px 10px} .mchip .mv{font-size:19px} }
+/* botones de categoría de Gastos sueltos: con fondo propio, no el de la página */
+.qadd button{background:var(--surface); border-style:solid; box-shadow:var(--shadow)}
 .gmini{display:grid; gap:8px}
 .gm{display:grid; gap:6px; text-align:left; border:0; border-radius:var(--r); background:var(--surface); box-shadow:var(--shadow); padding:12px 14px; color:inherit; font:inherit; cursor:pointer; border-left:4px solid var(--s1)}
 .gm:hover{transform:translateY(-1px)}
@@ -2153,6 +2179,55 @@ function openSheet(startType, edit) {
   drawPaid();
   const paidField = h('div', {class: 'field'}, '¿Cuánto ya pagaste?',
     pick([['n', 'Cuotas'], ['q', 'Dinero']], () => paidMode, v => { paidMode = v; paidDirty = true; drawPaid(); upd(); }), paidBox);
+  // ---- lo que falta, mes a mes ----
+  const pendM = ei && !legacy ? debtMonths(ei).filter(m => !isPaid(m, ei.id)) : [];
+  const paidMoney = ei && !legacy ? Math.max(0, Math.round((debtInfo(ei).total - debtInfo(ei).remaining) * 100) / 100) : 0;
+  let rem = pendM.map(m => ({a: amtOf(ei, m)})), remDirty = false;
+  const remStart = pendM[0] || (ei && ei.to ? addM(ei.to, 1) : S.month);
+  const remList = h('div', {class: 'remlist'}), remSum = h('div', {class: 'preview'});
+  const drawRem = () => {
+    remList.replaceChildren(...rem.map((r, j) => {
+      const inp = h('input', {type: 'number', inputmode: 'decimal', min: '0', step: '0.01', value: r.a, 'aria-label': `Cuota de ${mName(addM(remStart, j))}`,
+        oninput: () => { r.a = Math.max(0, +inp.value || 0); remDirty = true; sumRem(); }});
+      return h('div', {class: 'remrow'}, h('span', {class: 'rm'}, mName(addM(remStart, j))), h('span', {class: 'rq'}, 'Q', inp),
+        rem.length > 1 ? h('button', {type: 'button', class: 'icon-btn', 'aria-label': 'Quitar este mes', onclick: () => { rem.splice(j, 1); remDirty = true; drawRem(); }}, '×') : h('span', {style: 'width:34px'}));
+    }));
+    sumRem();
+  };
+  const remTot = () => Math.round(rem.reduce((t, r) => t + +r.a, 0) * 100) / 100;
+  const sumRem = () => remSum.replaceChildren(`Ya pagaste ${fmt(paidMoney)} + faltan `, h('b', {}, fmt(remTot())), ` en ${rem.length} ${rem.length === 1 ? 'cuota' : 'cuotas'} = total `, h('b', {}, fmt(paidMoney + remTot())),
+    ` · terminas en ${mName(addM(remStart, rem.length - 1))}`);
+  const evenIn = h('input', {type: 'number', min: '1', max: '60', step: '1', value: rem.length || 1, 'aria-label': 'Cuántas cuotas iguales'});
+  const remField = pendM.length ? h('details', {class: 'cuotaman', open: false}, h('summary', {}, 'Cambiar lo que falta, mes a mes'),
+    h('span', {class: 'hint', style: 'margin:0'}, 'Pon cuánto vas a pagar cada mes que falta. Sirve si pagas de más un mes o el banco te cambia las cuotas. Si cambias algo aquí, esto manda sobre el total de arriba.'),
+    remList,
+    h('div', {class: 'inline'},
+      h('button', {type: 'button', class: 'ghost', onclick: () => { const last = rem.length ? rem[rem.length - 1].a : +ei.amount; rem.push({a: last}); remDirty = true; drawRem(); }}, '+ Otro mes'),
+      h('span', {class: 'inline', style: 'gap:6px; flex:1; justify-content:flex-end'}, 'Repartir en', h('span', {style: 'width:64px; display:inline-block'}, evenIn),
+        h('button', {type: 'button', class: 'ghost', onclick: () => {
+          const n = Math.max(1, Math.round(+evenIn.value || 1)), tot = remTot(), c = Math.round(tot / n * 100) / 100;
+          rem = Array.from({length: n}, (_, j) => ({a: j === n - 1 ? Math.round((tot - c * (n - 1)) * 100) / 100 : c})); remDirty = true; drawRem();
+        }}, 'iguales'))),
+    remSum) : null;
+  if (pendM.length) drawRem();
+  // aplica el plan nuevo: los meses pagados se quedan igual
+  function applyRem(it) {
+    const paidC = debtMonths(it).filter(m => isPaid(m, it.id)).reduce((c, m) => c + cuotasIn(it, m), 0);
+    const list = rem.filter(r => +r.a > 0.005);
+    const cnt = {}; for (const r of list) cnt[r.a] = (cnt[r.a] || 0) + 1;
+    const base = +Object.entries(cnt).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
+    it.overrides = it.overrides || {};
+    // los meses ya pagados se quedan con lo que pagaste de verdad (el último se lleva cualquier abono)
+    const paidMs = debtMonths(it).filter(m => isPaid(m, it.id) && m < remStart);
+    let frozen = 0; for (const m of paidMs) { const v = amtOf(it, m); frozen += v; it.overrides[m] = {amount: v, note: noteOf(it, m) || 'Pagado'}; }
+    if (paidMs.length && Math.abs(paidMoney - frozen) > 0.005) { const lm = paidMs[paidMs.length - 1]; it.overrides[lm] = {amount: Math.round((amtOf(it, lm) + paidMoney - frozen) * 100) / 100, note: 'Incluye tu abono'}; }
+    for (const m of Object.keys(it.overrides)) if (m >= remStart) delete it.overrides[m];
+    list.forEach((r, j) => { if (Math.abs(+r.a - base) > 0.005) it.overrides[addM(remStart, j)] = {amount: Math.round(+r.a * 100) / 100, note: 'Cambiaste esta cuota'}; });
+    if (!Object.keys(it.overrides).length) delete it.overrides;
+    it.amount = base; it.to = addM(remStart, list.length - 1);
+    for (const m of Object.keys(S.pagos)) if (m > it.to && S.pagos[m][it.id]) { const c = {...S.pagos[m]}; delete c[it.id]; S.pagos[m] = c; savePagos(m); }
+    it.debt = {...it.debt, cuotas: paidC + list.length, total: Math.round((paidMoney + remTot()) * 100) / 100};
+  }
   const cuotaFields = h('div', {style: 'display:grid; gap:12px'},
     h('div', {class: 'two'}, h('label', {class: 'field'}, '¿A cuántas cuotas?', nC), h('label', {class: 'field'}, 'Primera cuota', startIn)),
     nQuick,
@@ -2161,6 +2236,7 @@ function openSheet(startType, edit) {
       h('label', {class: 'field'}, 'Cuota que te cobra al mes', cuotaIn),
       h('span', {class: 'hint', style: 'margin:0'}, 'Si tiene intereses o seguro, pon la cuota exacta de tu estado de cuenta.')),
     legacy ? null : paidField,
+    remField,
     legacy ? h('div', {class: 'hint', style: 'margin:0'}, 'Esta compra viene de antes: aquí cambias nombre, cuota y total. Las fechas se cambian en "Pagos fijos".') : null);
   const quick = h('div', {class: 'quick'}, ...[25, 50, 100, 200].map(v => h('button', {type: 'button', onclick: () => { amt.value = v; amt.focus(); upd(); }}, 'Q' + v)));
   const nVal = () => Math.max(1, Math.round(+nC.value || 1));
@@ -2249,6 +2325,14 @@ function openSheet(startType, edit) {
     if (type === 'cuotas') {
       const n = nVal(), st = startIn.value || S.month, k = Math.min(n, Math.max(0, Math.round(+paidIn.value || 0)));
       const nm = name.value.trim(); if (!nm) { name.focus(); toast('Ponle nombre a la compra.'); return; }
+      if (ei && remDirty) {
+        const it = S.config.items.find(x => x.id === ei.id);
+        if (!rem.some(r => +r.a > 0.005)) { toast('Pon al menos una cuota.'); return; }
+        it.name = it.debt.label === it.name || !it.debt.label ? nm : it.name; it.cat = cat;
+        applyRem(it); it.debt.label = nm;
+        saveConfig(); close(); render(); toast(`${nm}: te faltan ${fmt(remTot())} en ${rem.filter(r => +r.a > 0.005).length} cuotas`);
+        return;
+      }
       if (ei) {
         const it = S.config.items.find(x => x.id === ei.id);
         it.name = it.debt.label === it.name || !it.debt.label ? nm : it.name;
