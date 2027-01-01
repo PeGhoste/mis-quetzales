@@ -97,6 +97,10 @@
     // la primera vez: tu sueldo, o subir un respaldo
     onReady(() => {
       const inc = $('input', {type: 'number', inputmode: 'decimal', min: '0', step: '0.01', placeholder: '0.00', 'aria-label': 'Sueldo al mes'});
+      let freq = 'quincenal';
+      const freqPick = () => { const w = $('div', {class: 'gfreq'}, $('span', {}, '¿Cada cuánto te pagan?'));
+        const seg = $('div', {class: 'seg'}); const draw = () => seg.replaceChildren(...[['quincenal', 'Quincenal (15 y fin de mes)'], ['mensual', 'Mensual (fin de mes)']].map(([k, l]) => $('button', {type: 'button', 'aria-pressed': String(freq === k), onclick: () => { freq = k; draw(); }}, l)));
+        draw(); w.append(seg); return w; };
       const nm = $('input', {type: 'text', maxlength: '30', autocomplete: 'nickname', placeholder: 'Tu nombre o apodo', 'aria-label': 'Nombre', class: 'gname'});
       const out = $('div', {class: 'gmsg'});
       const file = $('input', {type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
@@ -115,9 +119,9 @@
         $('form', {class: 'gform2', onsubmit: e => {
           e.preventDefault(); const v = Math.round((+inc.value || 0) * 100) / 100;
           if (!(v > 0)) { out.textContent = 'Escribe tu sueldo del mes.'; return; }
-          store = {app: {config: {...(nm.value.trim() ? {name: nm.value.trim().slice(0, 30)} : {}), income: v, items: [], goals: [], cobros: {}, planStart: month, planEnd: '2030-12'}}, pagos: {}, movs: {}};
+          store = {app: {config: {...(nm.value.trim() ? {name: nm.value.trim().slice(0, 30)} : {}), income: v, payFreq: freq, items: [], goals: [], cobros: {}, planStart: month, planEnd: '2030-12'}}, pagos: {}, movs: {}};
           save(); hideGate(); resolveDb(db);
-        }}, nm, $('div', {class: 'bigamt'}, $('span', {}, 'Q'), inc), $('button', {class: 'primary', type: 'submit'}, 'Empezar')),
+        }}, nm, $('div', {class: 'bigamt'}, $('span', {}, 'Q'), inc), freqPick(), $('button', {class: 'primary', type: 'submit'}, 'Empezar')),
         $('button', {class: 'ghost', type: 'button', onclick: () => file.click()}, 'Ya tengo un respaldo (.json)'), file,
         $('p', {class: 'ghint'}, 'Tus datos se guardan solo en este teléfono: nadie más los ve. Descarga un respaldo de vez en cuando (botón "Respaldo") y guárdalo en ' + (/Android/.test(navigator.userAgent) ? 'Google Drive' : /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? 'iCloud Drive' : 'iCloud Drive o Google Drive') + '.'),
         out, installHint());
@@ -180,7 +184,7 @@
           e.preventDefault(); const v = Math.round((+inc.value || 0) * 100) / 100;
           if (!(v > 0)) { out.textContent = 'Escribe tu sueldo del mes.'; return; }
           out.textContent = 'Un momento…';
-          await base.collection('app').doc('config').set({income: v, items: [], goals: [], cobros: {}, planStart: month(), planEnd: '2030-12'});
+          await base.collection('app').doc('config').set({income: v, payFreq: freq, items: [], goals: [], cobros: {}, planStart: month(), planEnd: '2030-12'});
           done();
         }}, $('div', {class: 'bigamt'}, $('span', {}, 'Q'), inc), $('button', {class: 'primary', type: 'submit'}, 'Empezar')),
         $('button', {class: 'ghost', type: 'button', onclick: () => file.click()}, 'Ya tengo un respaldo (.json)'), file,

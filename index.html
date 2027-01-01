@@ -23,13 +23,15 @@
 .gmsg{min-height:1.2em; font-size:14px; color:var(--crimson); font-weight:600}
 .ghint{margin:0; font-size:13px; color:var(--muted)}
 .gname{border:1.5px solid var(--line); background:var(--surface); border-radius:12px; padding:12px; font-size:16px; color:var(--ink)}
+.gfreq{display:grid; gap:6px; font-size:13px; font-weight:700; color:var(--ink-2)}
+.gfreq .seg button{font-size:13px; padding:9px 6px}
 .gsteps{margin:0; padding-left:20px; display:grid; gap:8px; font-size:15px; color:var(--ink)}
 .ghint a{color:var(--brand); font-weight:800}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2027-01-01T18:56:22.754Z";</script>
+<script>window.MQ_BUILD = "2027-01-01T18:59:12.583Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -657,6 +659,9 @@ input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
 .yfwrap{display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--muted)}
 .yfilter{width:auto; min-width:170px; font-weight:800; color:var(--ink); border-radius:99px; padding:9px 14px; background:var(--surface); box-shadow:var(--shadow)}
 .monthbar:has(.yfwrap){flex-wrap:wrap}
+.freqrow{display:flex; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; margin-top:14px; font-size:13px; font-weight:700; color:var(--ink-2)}
+.freqrow .seg{padding:3px; flex:0 1 240px}
+.freqrow .seg button{padding:7px 10px; font-size:13px}
 .mpick{display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:6px}
 .mpick select:disabled{opacity:.6}
 .seg.yseg{max-width:420px; padding:3px; margin-bottom:10px}
@@ -952,13 +957,14 @@ function monthEnds() {
   return out;
 }
 // el mes en curso, con dinero real: lo que sobró + lo que ya cobraste − lo que ya salió.
-// El sueldo entra en dos quincenas: la mitad el 15 y la otra mitad el último día.
+// El sueldo entra en dos quincenas (la mitad el 15 y la otra el último día) o, si te pagan mensual, todo el último día.
+const mensual = () => !!(S.config && S.config.payFreq === 'mensual');
 function nowMoney(m, d) {
   const t = localDay(), day = +t.slice(8), dim = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
   const sueldo = +(S.config && S.config.income || 0);
-  const auto = m < TODAY ? sueldo : day >= dim ? sueldo : day >= 15 ? sueldo / 2 : 0;
+  const auto = m < TODAY ? sueldo : day >= dim ? sueldo : day >= 15 && !mensual() ? sueldo / 2 : 0;
   const manual = +((S.config && S.config.cobros || {})[m] || 0);   // quincenas que ya marcaste como recibidas
-  const cobradoSueldo = Math.max(auto, Math.min(2, manual) * sueldo / 2);
+  const cobradoSueldo = Math.max(auto, mensual() ? (manual >= 1 ? sueldo : 0) : Math.min(2, manual) * sueldo / 2);
   const cobradoExtra = d.movs.filter(x => x.type === 'ingreso' && (x.date || '') <= t).reduce((a, x) => a + +x.amount, 0);
   const carry = carryInto(m), cobrado = cobradoSueldo + cobradoExtra;
   const ahora = Math.round((carry + cobrado - d.paid) * 100) / 100, cash = cashUpTo(m);
@@ -1054,7 +1060,8 @@ function confetti() {
 function ritmoCard(d, nm) {
   const now = new Date(), y = now.getFullYear(), mo = now.getMonth(), day = now.getDate(), dim = new Date(y, mo + 1, 0).getDate();
   const got = nm.quincenas || 0;   // si ya te cayó antes, la próxima es la siguiente
-  const next = day < 15 && got < 1 ? new Date(y, mo, 15) : day < dim && got < 2 ? new Date(y, mo, dim) : new Date(y, mo + 1, 15);
+  const next = mensual() ? (day < dim && got < 2 ? new Date(y, mo, dim) : new Date(y, mo + 2, 0))
+    : day < 15 && got < 1 ? new Date(y, mo, 15) : day < dim && got < 2 ? new Date(y, mo, dim) : new Date(y, mo + 1, 15);
   const days = Math.max(1, Math.round((next - new Date(y, mo, day)) / 864e5));
   // gastos sueltos de cada día del mes (los pagos fijos no cuentan: ya están apartados)
   const spent = Array(dim + 1).fill(0);
@@ -1073,10 +1080,10 @@ function ritmoCard(d, nm) {
   const ticks = h('div', {class: 'days', role: 'img', 'aria-label': `Gasto por día. Presupuesto ${fmt(perDay)} al día`});
   ticks.append(h('span', {class: 'budget', style: `bottom:${Math.min(100, perDay / scale * 100)}%`}));
   for (let k = 1; k <= dim; k++) {
-    const v = spent[k], pay = k === 15 || k === dim, fut = k > day;
+    const v = spent[k], pay = (k === 15 && !mensual()) || k === dim, fut = k > day;
     const cls = (k === day ? 'now' : fut ? 'fut' : 'past') + (pay ? ' pay' : '') + (!fut && v > perDay && perDay > 0 ? ' over' : '');
     const hgt = fut ? (pay ? 30 : 12) : Math.min(100, Math.max(k === day ? 14 : 8, v / scale * 100));
-    ticks.append(h('i', {class: cls, style: `--k:${k}; height:${hgt}%`, title: fut ? (pay ? `Día ${k}: quincena` : `Día ${k}`) : `Día ${k}: ${v ? fmt(v) : 'sin gastos'}`}));
+    ticks.append(h('i', {class: cls, style: `--k:${k}; height:${hgt}%`, title: fut ? (pay ? `Día ${k}: te pagan` : `Día ${k}`) : `Día ${k}: ${v ? fmt(v) : 'sin gastos'}`}));
   }
   const nextTxt = `${next.getDate()} ${MES3[next.getMonth()].toLowerCase()}`;
   // ¿alcanza lo que tienes en la mano hasta que caiga la quincena?
@@ -1084,7 +1091,7 @@ function ritmoCard(d, nm) {
   return h('section', {class: 'ritmo'},
     h('div', {class: 'top3'},
       h('div', {}, h('div', {class: 'k'}, 'Puedes gastar'), h('div', {class: 'v num'}, counter('perday', perDay, fmt), h('small', {}, ' al día'))),
-      h('div', {class: 's'}, h('div', {}, cross ? ['hasta fin de ', MESES[parseM(nxM).m - 1].toLowerCase(), ' · '] : 'hasta fin de mes · ', left === 1 ? 'queda 1 día' : `quedan ${left} días`), h('div', {}, 'próxima quincena: ', h('b', {}, nextTxt), days === 1 ? ' (mañana)' : ` (en ${days} días)`), cross ? h('div', {class: 'mut'}, `ya resté los pagos fijos de ${MESES[parseM(nxM).m - 1].toLowerCase()}`) : d.pending > 0 ? h('div', {class: 'mut'}, 'ya resté lo que falta pagar') : null)),
+      h('div', {class: 's'}, h('div', {}, cross ? ['hasta fin de ', MESES[parseM(nxM).m - 1].toLowerCase(), ' · '] : 'hasta fin de mes · ', left === 1 ? 'queda 1 día' : `quedan ${left} días`), h('div', {}, mensual() ? 'próximo sueldo: ' : 'próxima quincena: ', h('b', {}, nextTxt), days === 1 ? ' (mañana)' : ` (en ${days} días)`), cross ? h('div', {class: 'mut'}, `ya resté los pagos fijos de ${MESES[parseM(nxM).m - 1].toLowerCase()}`) : d.pending > 0 ? h('div', {class: 'mut'}, 'ya resté lo que falta pagar') : null)),
     h('div', {class: 'today ' + lvl},
       h('div', {class: 'tl'}, h('span', {}, 'Hoy llevas ', h('b', {class: 'num'}, counter('hoy', hoy)), ' de ', h('b', {class: 'num'}, fmt(perDay))),
         h('span', {class: 'tr num'}, lvl === 'over' ? `Te pasaste ${fmt(hoy - perDay)}` : `Te quedan ${fmt(perDay - hoy)}`)),
@@ -1094,9 +1101,9 @@ function ritmoCard(d, nm) {
       h('span', {}, h('i', {style: 'background:var(--em-2)'}), `Hoy, día ${day}`),
       h('span', {}, h('i', {style: 'background:color-mix(in srgb, var(--em-3) 60%, var(--surface-2))'}), 'Lo que gastaste'),
       h('span', {}, h('i', {style: 'background:var(--crimson)'}), 'Te pasaste'),
-      h('span', {}, h('i', {style: 'background:var(--gold)'}), 'Quincena'),
+      h('span', {}, h('i', {style: 'background:var(--gold)'}), mensual() ? 'Día de pago' : 'Quincena'),
       h('span', {}, h('i', {class: 'dash'}), 'Tu presupuesto')),
-    short ? h('div', {class: 'warn'}, '⚠ Hasta el ', h('b', {}, nextTxt), ' solo tienes ', h('b', {class: 'num'}, fmt(Math.max(0, nm.ahora))), ' en la mano: gasta máximo ', h('b', {class: 'num'}, fmt(cashDay)), ' al día hasta que te caiga la quincena', d.pending > 0 ? ' (y ojo con los pagos que vencen antes).' : '.') : null,
+    short ? h('div', {class: 'warn'}, '⚠ Hasta el ', h('b', {}, nextTxt), ' solo tienes ', h('b', {class: 'num'}, fmt(Math.max(0, nm.ahora))), ' en la mano: gasta máximo ', h('b', {class: 'num'}, fmt(cashDay)), ' al día hasta que te caiga ' + (mensual() ? 'el sueldo' : 'la quincena'), d.pending > 0 ? ' (y ojo con los pagos que vencen antes).' : '.') : null,
     h('button', {type: 'button', class: 'savebtn', onclick: () => openAhorro()},
       ahorro > 0 ? ['Apartando ', h('b', {class: 'num'}, fmt(ahorro)), ' de ahorro este mes · cambiar'] : '+ Apartar algo para ahorrar cada mes'));
 }
@@ -1337,9 +1344,9 @@ function viewMes() {
         cur ? h('div', {class: 'wallet'},
           nm.sueldoPend > 0.005 ? h('button', {type: 'button', onclick: () => {
             const prev = {...(S.config.cobros || {})};
-            S.config.cobros = {...prev, [m]: nm.quincenas + 1}; saveConfig(); render();
-            toast(nm.quincenas === 0 ? 'Listo: ya te cayó la primera quincena' : 'Listo: ya te cayó todo el sueldo del mes', {label: 'Deshacer', fn: () => { S.config.cobros = prev; saveConfig(); render(); }});
-          }}, nm.quincenas === 0 ? '✓ Ya me cayó la quincena' : '✓ Ya me cayó el fin de mes') : null,
+            S.config.cobros = {...prev, [m]: mensual() ? 2 : nm.quincenas + 1}; saveConfig(); render();
+            toast(mensual() ? 'Listo: ya te cayó el sueldo' : nm.quincenas === 0 ? 'Listo: ya te cayó la primera quincena' : 'Listo: ya te cayó todo el sueldo del mes', {label: 'Deshacer', fn: () => { S.config.cobros = prev; saveConfig(); render(); }});
+          }}, mensual() ? '✓ Ya me cayó el sueldo' : nm.quincenas === 0 ? '✓ Ya me cayó la quincena' : '✓ Ya me cayó el fin de mes') : null,
           h('button', {type: 'button', onclick: () => openSheet('mover')}, '⇄ Sacar efectivo'),
           h('button', {type: 'button', onclick: () => openCuadrar(nm)}, '✓ Cuadrar con mi banco')) : null,
         cur && nm.carry ? (() => { const pc = cashUpTo(addM(m, -1)); return h('div', {class: 'carry'}, `Empezaste ${MESES[parseM(m).m - 1]} con ${fmt(nm.carry)} que te sobró de ${MESES[parseM(addM(m, -1)).m - 1]} (${fmt(nm.carry - pc)} en banco y ${fmt(pc)} en efectivo)`); })() : null),
@@ -2062,6 +2069,8 @@ function viewFijos() {
       h('div', {}, h('div', {class: 'lab'}, 'Te entra ✎'), incEl),
       h('div', {}, h('div', {class: 'lab'}, sumCuotas > 0 ? 'Pagas (con cuotas)' : 'Pagas fijo'), h('div', {class: 'v num'}, counter('fx-out', normal))),
       h('div', {}, h('div', {class: 'lab'}, 'Te queda'), h('div', {class: 'v num free'}, counter('fx-free', free)))),
+    h('div', {class: 'freqrow'}, h('span', {}, '¿Cada cuánto te pagan?'), h('div', {class: 'seg'}, ...[['quincenal', 'Quincenal'], ['mensual', 'Mensual']].map(([k, l]) =>
+      h('button', {type: 'button', 'aria-pressed': String((cfg.payFreq || 'quincenal') === k), onclick: () => { if ((cfg.payFreq || 'quincenal') === k) return; cfg.payFreq = k; saveConfig(); render(); toast(k === 'mensual' ? 'Listo: te pagan una vez, a fin de mes' : 'Listo: te pagan el 15 y a fin de mes'); }}, l)))),
     h('div', {class: 'catbar', role: 'img', 'aria-label': cats.map(c => `${c.name} ${fmt(catTot[c.id])}`).join(', ')},
       ...cats.map(c => h('span', {style: `width:${catTot[c.id] / (normal || 1) * 100}%; background:${cv(c.c)}`, title: `${c.name}: ${fmt(catTot[c.id])}`}))),
     h('div', {class: 'catleg'}, ...cats.map(c => h('span', {}, h('span', {class: 'dot', style: `background:${cv(c.c)}; margin-right:5px`}), `${c.name} ${fmt0(catTot[c.id])}`)))), i++)));
