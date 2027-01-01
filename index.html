@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2027-01-01T18:55:17.737Z";</script>
+<script>window.MQ_BUILD = "2027-01-01T18:56:22.754Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -654,6 +654,9 @@ input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
 .gm .gt span{font-family:var(--f-display); font-weight:800; color:var(--s1)}
 .gm .pbar{height:8px}
 .gm .gs{font-size:12.5px; color:var(--muted)}
+.yfwrap{display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--muted)}
+.yfilter{width:auto; min-width:170px; font-weight:800; color:var(--ink); border-radius:99px; padding:9px 14px; background:var(--surface); box-shadow:var(--shadow)}
+.monthbar:has(.yfwrap){flex-wrap:wrap}
 .mpick{display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:6px}
 .mpick select:disabled{opacity:.6}
 .seg.yseg{max-width:420px; padding:3px; margin-bottom:10px}
@@ -1779,32 +1782,36 @@ function openReparto(movId) {
 
 // ---------- Año ----------
 function viewAnio() {
-  const yr = S.year || +TODAY.slice(0, 4);
+  const yr = S.year || 'all', inYr = m => yr === 'all' || +m.slice(0, 4) === yr;
   // solo meses que ya pasaron y el actual, con lo que de verdad pagaste (nada del futuro)
-  const months = planMonths().filter(m => +m.slice(0, 4) === yr && m <= TODAY);
+  const months = planMonths().filter(m => inYr(m) && m <= TODAY);
   const rows = []; let acc = 0;
-  for (const m of planMonths()) { if (m > TODAY || +m.slice(0, 4) > yr) break; const d0 = monthData(m), inc = m === TODAY ? Math.round((d0.income - nowMoney(m, d0).porCobrar) * 100) / 100 : d0.income, d = {...d0, income: inc, fixed: Math.max(0, d0.paid - d0.extra - d0.ahorro), gastos: d0.paid, saldo: inc - d0.paid}; acc += d.saldo; if (+m.slice(0, 4) === yr) rows.push({m, d, acc}); }
+  for (const m of planMonths()) { if (m > TODAY || (yr !== 'all' && +m.slice(0, 4) > yr)) break; const d0 = monthData(m), inc = m === TODAY ? Math.round((d0.income - nowMoney(m, d0).porCobrar) * 100) / 100 : d0.income, d = {...d0, income: inc, fixed: Math.max(0, d0.paid - d0.extra - d0.ahorro), gastos: d0.paid, saldo: inc - d0.paid}; acc += d.saldo; if (inYr(m)) rows.push({m, d, acc}); }
   const frag = h('div', {}); let i = 0;
+  // filtro de año: solo años que ya empezaron
+  const yFilter = () => { const ys = [...new Set(planMonths().filter(m => m <= TODAY).map(m => +m.slice(0, 4)))].reverse();
+    const sel = h('select', {class: 'yfilter', 'aria-label': 'Filtrar por año', onchange: () => { const v = sel.value; go(() => { S.year = v === 'all' ? 'all' : +v; }); }},
+      h('option', {value: 'all'}, 'Todos los años'), ...ys.map(y => h('option', {value: String(y)}, String(y))));
+    sel.value = String(yr); return h('label', {class: 'yfwrap'}, h('span', {}, 'Ver'), sel); };
   if (!rows.length) {
-    frag.append(h('div', {class: 'monthbar'}, h('div', {class: 'mtitle', style: 'text-align:left'}, h('h2', {}, 'Mi año ' + yr), h('div', {class: 'sub'}, 'Todavía no llega'))));
-    frag.append(yearSeg(yr, y => go(() => { S.dir = y > yr ? 1 : -1; S.year = y; })));
+    frag.append(h('div', {class: 'monthbar'}, h('div', {class: 'mtitle', style: 'text-align:left'}, h('h2', {}, 'Mi historial'), h('div', {class: 'sub'}, 'Todavía no hay meses'))));
+    frag.append(yFilter());
     frag.append(h('div', {class: 'empty', style: 'background:var(--surface); border-radius:var(--r); box-shadow:var(--shadow)'}, `Aquí vas a ver tu ${yr} cuando llegue. Por ahora revisa los meses que ya pasaron.`));
     return frag;
   }
   const totIn = rows.reduce((a, r) => a + r.d.income, 0), totOut = rows.reduce((a, r) => a + r.d.gastos, 0);
-  frag.append(h('div', {class: 'monthbar'}, h('div', {class: 'mtitle', style: 'text-align:left'}, h('h2', {}, 'Mi año ' + yr), h('div', {class: 'sub'}, `${mName(months[0])} a ${mName(months[months.length - 1])}${months[months.length - 1] === TODAY ? ' (en curso)' : ''}`))));
-  frag.append(yearSeg(yr, y => go(() => { S.dir = y > yr ? 1 : -1; S.year = y; })));
+  frag.append(h('div', {class: 'monthbar'}, h('div', {class: 'mtitle', style: 'text-align:left'}, h('h2', {}, yr === 'all' ? 'Mi historial' : 'Mi año ' + yr), h('div', {class: 'sub'}, `${mName(months[0])} a ${mName(months[months.length - 1])}${months[months.length - 1] === TODAY ? ' (en curso)' : ''}`)), yFilter()));
   const stat = (cls, ic, label, key, val) => rise(h('div', {class: 'stat ' + cls}, h('div', {class: 'ic'}, icon(ic)), h('div', {style: 'min-width:0'}, h('div', {class: 'l'}, label), h('div', {class: 'v num'}, counter(key, val, fmt0)))), i++);
   frag.append(h('div', {class: 'stats'}, stat('t-in', ICON_IN, 'Entra en total', 'yin', totIn), stat('t-out', ICON_OUT, 'Sale en total', 'yout', totOut), stat('t-log', ICON_LOG, 'Te sobró', 'ysave', totIn - totOut)));
   frag.append(rise(h('section', {class: 'sec'}, barChart(rows)), i++));
   frag.append(rise(h('section', {class: 'sec'}, areaChart(rows)), i++));
   const tb = h('tbody', {});
-  for (const r of rows) tb.append(h('tr', {class: 'clickable' + (r.m === TODAY ? ' cur' : ''), onclick: () => { go(() => { S.month = r.m; S.tab = 'mes'; }); scrollTo(0, 0); }},
+  for (const r of [...rows].reverse()) tb.append(h('tr', {class: 'clickable' + (r.m === TODAY ? ' cur' : ''), onclick: () => { go(() => { S.month = r.m; S.tab = 'mes'; }); scrollTo(0, 0); }},
     h('td', {style: 'text-transform:capitalize'}, mName(r.m)), h('td', {class: 'num'}, fmt(r.d.income)), h('td', {class: 'num'}, fmt(r.d.gastos)),
     h('td', {class: 'num', style: r.d.saldo < 0 ? 'color:var(--crimson)' : ''}, fmt(r.d.saldo)), h('td', {class: 'num'}, fmt(r.acc)),
     h('td', {}, r.d.nPay ? (r.d.nPaid === r.d.nPay ? h('span', {class: 'st ok'}, '✓ Todo pagado') : r.d.nPaid ? h('span', {class: 'st wait'}, `${r.d.nPaid}/${r.d.nPay}`) : h('span', {class: 'chip'}, 'Pendiente')) : '')));
   frag.append(rise(h('section', {class: 'sec'}, h('div', {class: 'sechead'}, h('h3', {}, 'Mes a mes'), h('span', {class: 'aside'}, 'Toca un mes para abrirlo')),
-    yearSeg(yr, y => { go(() => { S.dir = y > yr ? 1 : -1; S.year = y; }); scrollTo(0, 0); }),
+    h('div', {style: 'margin-bottom:8px'}, yFilter()),
     h('p', {class: 'hint', style: 'margin:0 2px 8px'}, '"Te sobró" es lo que entró menos lo que salió ese mes. "Llevas juntado" suma lo que te ha sobrado desde que empezaste.'),
     h('div', {class: 'tablewrap'}, h('table', {}, h('thead', {}, h('tr', {}, ...['Mes','Entró','Salió','Te sobró','Llevas juntado','Pagos'].map(t => h('th', {}, t)))), tb))), i++));
   return frag;
