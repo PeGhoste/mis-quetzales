@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2027-01-01T18:52:40.875Z";</script>
+<script>window.MQ_BUILD = "2027-01-01T18:54:52.525Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -834,8 +834,8 @@ const CATS = [
 ];
 const catOf = id => CATS.find(c => c.id === id) || CATS[CATS.length - 1];
 const cv = v => `var(${v})`;
-const fmt = n => 'Q' + (Math.round((+n || 0) * 100) / 100).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
-const fmt0 = n => 'Q' + Math.round(+n || 0).toLocaleString('en-US');
+const fmt = n => { const v = Math.round((+n || 0) * 100) / 100; return (v < 0 ? '−Q' : 'Q') + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); };
+const fmt0 = n => { const v = Math.round(+n || 0); return (v < 0 ? '−Q' : 'Q') + Math.abs(v).toLocaleString('en-US'); };
 const mk = (y, m) => `${y}-${String(m).padStart(2,'0')}`;
 const parseM = k => { const [y, m] = k.split('-').map(Number); return {y, m}; };
 const addM = (k, d) => { let {y, m} = parseM(k); m += d; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return mk(y, m); };
@@ -1780,15 +1780,22 @@ function openReparto(movId) {
 // ---------- Año ----------
 function viewAnio() {
   const yr = S.year || +TODAY.slice(0, 4);
-  const months = planMonths().filter(m => +m.slice(0, 4) === yr);
+  // solo meses que ya pasaron y el actual, con lo que de verdad pagaste (nada del futuro)
+  const months = planMonths().filter(m => +m.slice(0, 4) === yr && m <= TODAY);
   const rows = []; let acc = 0;
-  for (const m of planMonths()) { if (+m.slice(0, 4) > yr) break; const d = monthData(m); acc += d.saldo; if (+m.slice(0, 4) === yr) rows.push({m, d, acc}); }
+  for (const m of planMonths()) { if (m > TODAY || +m.slice(0, 4) > yr) break; const d0 = monthData(m), inc = m === TODAY ? Math.round((d0.income - nowMoney(m, d0).porCobrar) * 100) / 100 : d0.income, d = {...d0, income: inc, fixed: Math.max(0, d0.paid - d0.extra - d0.ahorro), gastos: d0.paid, saldo: inc - d0.paid}; acc += d.saldo; if (+m.slice(0, 4) === yr) rows.push({m, d, acc}); }
   const frag = h('div', {}); let i = 0;
+  if (!rows.length) {
+    frag.append(h('div', {class: 'monthbar'}, h('div', {class: 'mtitle', style: 'text-align:left'}, h('h2', {}, 'Mi año ' + yr), h('div', {class: 'sub'}, 'Todavía no llega'))));
+    frag.append(yearSeg(yr, y => go(() => { S.dir = y > yr ? 1 : -1; S.year = y; })));
+    frag.append(h('div', {class: 'empty', style: 'background:var(--surface); border-radius:var(--r); box-shadow:var(--shadow)'}, `Aquí vas a ver tu ${yr} cuando llegue. Por ahora revisa los meses que ya pasaron.`));
+    return frag;
+  }
   const totIn = rows.reduce((a, r) => a + r.d.income, 0), totOut = rows.reduce((a, r) => a + r.d.gastos, 0);
-  frag.append(h('div', {class: 'monthbar'}, h('div', {class: 'mtitle', style: 'text-align:left'}, h('h2', {}, 'Mi año ' + yr), h('div', {class: 'sub'}, `${mName(months[0])} a ${mName(months[months.length - 1])}`))));
+  frag.append(h('div', {class: 'monthbar'}, h('div', {class: 'mtitle', style: 'text-align:left'}, h('h2', {}, 'Mi año ' + yr), h('div', {class: 'sub'}, `${mName(months[0])} a ${mName(months[months.length - 1])}${months[months.length - 1] === TODAY ? ' (en curso)' : ''}`))));
   frag.append(yearSeg(yr, y => go(() => { S.dir = y > yr ? 1 : -1; S.year = y; })));
   const stat = (cls, ic, label, key, val) => rise(h('div', {class: 'stat ' + cls}, h('div', {class: 'ic'}, icon(ic)), h('div', {style: 'min-width:0'}, h('div', {class: 'l'}, label), h('div', {class: 'v num'}, counter(key, val, fmt0)))), i++);
-  frag.append(h('div', {class: 'stats'}, stat('t-in', ICON_IN, 'Entra en total', 'yin', totIn), stat('t-out', ICON_OUT, 'Sale en total', 'yout', totOut), stat('t-log', ICON_LOG, 'Podrías ahorrar', 'ysave', totIn - totOut)));
+  frag.append(h('div', {class: 'stats'}, stat('t-in', ICON_IN, 'Entra en total', 'yin', totIn), stat('t-out', ICON_OUT, 'Sale en total', 'yout', totOut), stat('t-log', ICON_LOG, 'Te sobró', 'ysave', totIn - totOut)));
   frag.append(rise(h('section', {class: 'sec'}, barChart(rows)), i++));
   frag.append(rise(h('section', {class: 'sec'}, areaChart(rows)), i++));
   const tb = h('tbody', {});
@@ -1851,7 +1858,7 @@ function barChart(rows) {
   return box;
 }
 function areaChart(rows) {
-  const {box, tip} = chartBox('Lo que llevarías ahorrado', 'Si guardas todo lo que te sobra cada mes.');
+  const {box, tip} = chartBox('Lo que has juntado', 'Lo que te ha sobrado mes a mes, sumado.');
   const W = 820, H = 220, L = 60, R = 16, T = 24, B = 26;
   const maxV = niceMax(Math.max(...rows.map(r => r.acc), 1));
   const sx = i => L + (W - L - R) * (rows.length === 1 ? .5 : i / (rows.length - 1));
