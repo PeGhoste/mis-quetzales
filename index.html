@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2027-01-01T18:43:44.161Z";</script>
+<script>window.MQ_BUILD = "2027-01-01T18:46:15.170Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -968,6 +968,13 @@ function debtInfo(it) {
   const paidTotal = (before || 0) + paidPlan;
   const total = it.debt && it.debt.total && it.debt.trackFrom ? +it.debt.total : paidTotal + remaining;
   return {before, paidPlan, paidTotal: Math.max(paidTotal, Math.round((total - remaining) * 100) / 100), remaining, left, last, months, total};
+}
+// lo ya pagado no cambia: fija el monto de cada mes pagado antes de editar la cuota
+function freezePaid(it) {
+  if (!it.from) return;
+  it.overrides = it.overrides || {};
+  for (let m = it.from; it.to && m <= it.to; m = addM(m, 1)) if (isPaid(m, it.id) && !it.overrides[m]) it.overrides[m] = {amount: amtOf(it, m), note: 'Pagado'};
+  if (!Object.keys(it.overrides).length) delete it.overrides;
 }
 // "cuota 3 de 12" for items created as cuotas
 function cuotaLabel(it, m) {
@@ -2257,9 +2264,7 @@ function openSheet(startType, edit) {
     const base = +Object.entries(cnt).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
     it.overrides = it.overrides || {};
     // los meses ya pagados se quedan con lo que pagaste de verdad (el último se lleva cualquier abono)
-    const paidMs = debtMonths(it).filter(m => isPaid(m, it.id) && m < remStart);
-    let frozen = 0; for (const m of paidMs) { const v = amtOf(it, m); frozen += v; it.overrides[m] = {amount: v, note: noteOf(it, m) || 'Pagado'}; }
-    if (paidMs.length && Math.abs(paidMoney - frozen) > 0.005) { const lm = paidMs[paidMs.length - 1]; it.overrides[lm] = {amount: Math.round((amtOf(it, lm) + paidMoney - frozen) * 100) / 100, note: 'Incluye tu abono'}; }
+    for (const m of debtMonths(it).filter(m => isPaid(m, it.id) && m < remStart)) it.overrides[m] = {amount: amtOf(it, m), note: noteOf(it, m) || 'Pagado'};
     for (const m of Object.keys(it.overrides)) if (m >= remStart) delete it.overrides[m];
     list.forEach((r, j) => { if (Math.abs(+r.a - base) > 0.005) it.overrides[addM(remStart, j)] = {amount: Math.round(+r.a * 100) / 100, note: 'Cambiaste esta cuota'}; });
     if (!Object.keys(it.overrides).length) delete it.overrides;
@@ -2376,6 +2381,7 @@ function openSheet(startType, edit) {
         const it = S.config.items.find(x => x.id === ei.id);
         it.name = it.debt.label === it.name || !it.debt.label ? nm : it.name;
         const p = plan(), oldTo = it.to;
+        if (!legacy) freezePaid(it);
         it.debt = {...it.debt, label: nm, cuotas: n, total: p.tot};
         it.amount = p.cuota; it.cat = cat;
         if (!legacy) { it.from = st; it.to = addM(st, n - 1); setLast(it, oldTo, p); if (paidDirty) applyPaid(it, p); }
