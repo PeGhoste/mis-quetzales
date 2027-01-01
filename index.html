@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2027-01-01T18:46:15.170Z";</script>
+<script>window.MQ_BUILD = "2027-01-01T18:49:23.719Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -217,6 +217,7 @@ button{cursor:pointer}
 .wallet button{font-weight:800; background:rgba(255,255,255,.24); cursor:pointer}
 .wallet button:hover{background:rgba(255,255,255,.32)}
 .hero .carry{font-size:12.5px; opacity:.8; margin-top:8px}
+.hero .big{font-size:clamp(30px, 14cqi, 64px)}
 .hero .lab .tot{letter-spacing:.04em; text-transform:none; font-size:13px; opacity:1}
 .hero .grid > :first-child{container-type:inline-size}
 .hero .pockets{display:grid; grid-template-columns:repeat(2, minmax(0, max-content)); gap:10px 0; margin-block:10px 8px}
@@ -930,6 +931,16 @@ function carryInto(m) {
   for (let k = planStart(); k < m; k = addM(k, 1)) { const d = monthData(k); c += d.income - d.paid; }
   return Math.round(c * 100) / 100;
 }
+// con cuánto terminas cada mes, acumulado: los meses pasados con lo que de verdad pagaste; este y los que vienen, con todo el plan
+function avgDaily() {
+  const past = planMonths().filter(k => k < TODAY).slice(-3);
+  return past.length ? Math.round(past.reduce((a, k) => a + monthData(k).extra, 0) / past.length * 100) / 100 : 0;
+}
+function monthEnds() {
+  const out = {}, est = avgDaily(); let acc = 0;
+  for (const k of planMonths()) { const d = monthData(k); acc += k < TODAY ? d.income - d.paid : k === TODAY ? d.saldo : d.saldo - Math.max(0, est - d.extra); out[k] = Math.round(acc * 100) / 100; }
+  return out;
+}
 // el mes en curso, con dinero real: lo que sobró + lo que ya cobraste − lo que ya salió.
 // El sueldo entra en dos quincenas: la mitad el 15 y la otra mitad el último día.
 function nowMoney(m, d) {
@@ -1251,17 +1262,18 @@ function viewMes() {
     if (target && target !== m) go(() => { S.dir = target > m ? 1 : -1; S.month = target; S.editAmt = null; });
   }));
   const strip = h('div', {class: 'mstrip' + (phone ? ' swipe' : ''), role: 'group', 'aria-label': 'Ir a un mes'});
+  const ends = monthEnds(), maxEnd = Math.max(1, ...Object.values(ends).map(Math.abs));
   (phone ? planMonths() : Array.from({length: 12}, (_, j) => mk(sy, j + 1))).forEach((k, n) => {
     n = parseM(k).m - 1;
     if (!inPlan.has(k)) { strip.append(h('span', {class: 'mchip off', title: 'Antes de empezar a usar la app'}, h('b', {}, MES3[n]), h('small', {}, String(sy)))); return; }
-    const dd = monthData(k), v = k <= TODAY ? dd.income - dd.paid : dd.saldo, r = dd.income ? Math.max(0, Math.min(1, Math.abs(v) / dd.income)) : 0, pm = parseM(k);
+    const dd = monthData(k), v = ends[k], r = Math.max(0, Math.min(1, Math.abs(v) / maxEnd)), pm = parseM(k);
     strip.append(h('button', {type: 'button', 'data-m': k, class: 'mchip' + (k === m ? ' on' : '') + (k === TODAY ? ' today' : '') + (k > TODAY ? ' fut' : '') + (v < 0 ? ' neg' : ''), style: `--k:${n}`,
-      title: `${mName(k)}: ${v < 0 ? 'te pasas por' : 'libre'} ${fmt(Math.abs(v))}`, 'aria-current': k === m ? 'true' : null,
+      title: `${mName(k)}: terminas el mes con ${v < 0 ? '−' : ''}${fmt(Math.abs(v))}`, 'aria-current': k === m ? 'true' : null,
       onclick: () => { if (k !== m) go(() => { S.dir = k > m ? 1 : -1; S.month = k; S.editAmt = null; }); }},
       h('span', {class: 'mtop'}, h('b', {}, MES3[pm.m - 1], h('span', {class: 'mfull'}, MESES[pm.m - 1].slice(3) + ' ' + pm.y)),
         k <= TODAY && dd.nPay ? h('i', {class: 'mst' + (dd.nPaid === dd.nPay ? ' ok' : ''), title: dd.nPaid === dd.nPay ? 'Todo pagado' : `${dd.nPaid} de ${dd.nPay} pagos`}, dd.nPaid === dd.nPay ? '✓' : `${dd.nPaid}/${dd.nPay}`) : k > TODAY ? h('i', {class: 'mst plan'}, 'plan') : null),
       h('span', {class: 'mv num'}, (v < 0 ? '−' : '') + 'Q' + (Math.abs(v) >= 1000 ? (Math.abs(v) / 1000).toFixed(1).replace('.0', '') + 'k' : Math.round(Math.abs(v)))),
-      h('span', {class: 'mlab'}, v < 0 ? 'te pasas' : k < TODAY ? 'te sobró' : k === TODAY ? 'libre' : 'te queda'),
+      h('span', {class: 'mlab'}, v < 0 ? (k < TODAY ? 'quedaste debiendo' : 'quedarías debiendo') : k < TODAY ? 'te quedó' : k === TODAY ? 'a fin de mes' : 'te quedaría'),
       h('span', {class: 'mbar'}, h('i', {style: `width:${Math.max(6, r * 100)}%`})),
       h('span', {class: 'mx num'}, `Entra ${fmt0(dd.income)} · sale ${fmt0(k <= TODAY ? dd.paid : dd.gastos)}`, dd.nPay ? ` · ${dd.nPaid}/${dd.nPay} pagos` : ''),
       h('small', {}, String(pm.y))));
@@ -1288,7 +1300,8 @@ function viewMes() {
   const tot = Math.max(d.income, d.gastos, 1), free = Math.max(d.saldo, 0);
   const pct = d.nPay ? d.nPaid / d.nPay : 0, C = 2 * Math.PI * 42;
   // this month and past ones: only what you've marked as paid comes out; future months show the plan
-  const live = m <= TODAY, cur = m === TODAY, nm = cur ? nowMoney(m, d) : null, nowFree = cur ? nm.ahora : d.income - d.paid, heroVal = live ? nowFree : d.saldo;
+  const live = m <= TODAY, cur = m === TODAY, nm = cur ? nowMoney(m, d) : null, nowFree = cur ? nm.ahora : ends[m], heroVal = cur ? nowFree : ends[m];
+  const startVal = m > planStart() ? ends[addM(m, -1)] || 0 : 0;
   const ringSvg = svgEl('svg', {viewBox: '0 0 100 100'});
   ringSvg.append(svgEl('circle', {cx: 50, cy: 50, r: 42, fill: 'none', stroke: 'rgba(255,255,255,.18)', 'stroke-width': 10}));
   const arc = svgEl('circle', {cx: 50, cy: 50, r: 42, fill: 'none', stroke: '#fff', 'stroke-width': 10, 'stroke-linecap': 'round', 'stroke-dasharray': C, 'stroke-dashoffset': C * (1 - (counters['ring'] ?? pct)), style: 'transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)'});
@@ -1304,13 +1317,13 @@ function viewMes() {
       h('div', {style: 'min-width:0'},
         cur ? h('div', {class: 'lab'}, 'Tu dinero ahora', h('span', {class: 'tot num'}, ' · total ', nowFree < 0 ? '−' : '', counter('saldo', Math.abs(nowFree)))) : null,
         cur ? h('div', {class: 'pockets'}, pocket('bank', 'En el banco', nm.banco), pocket('cash', 'En efectivo', nm.cash)) : null,
-        cur ? null : h('div', {class: 'lab'}, live ? (nowFree >= 0 ? 'Te quedó libre' : 'Te pasaste por') : (d.saldo >= 0 ? 'Te va a quedar libre' : 'Ese mes te pasas por')),
+        cur ? null : h('div', {class: 'lab'}, live ? (heroVal >= 0 ? 'Terminaste el mes con' : 'Terminaste debiendo') : (heroVal >= 0 ? 'Vas a terminar el mes con' : 'Vas a terminar debiendo')),
         cur ? null : h('div', {class: 'big num' + (heroVal < 0 ? ' neg' : '')}, counter('saldo', Math.abs(heroVal))),
         cur
           ? h('div', {class: 'of'}, nm.porCobrar > 0 ? ['Falta cobrar ', counter('cobrar', nm.porCobrar), ' · '] : null, d.pending > 0 ? ['falta pagar ', counter('pend', d.pending), ' · '] : null, 'a fin de mes te quedan ', counter('fin', nm.finMes), +(S.config.ahorroMes || 0) > 0 ? [' (', fmt(S.config.ahorroMes), ' para ahorro)'] : null)
-          : live && d.pending > 0
-          ? h('div', {class: 'of'}, 'Falta pagar ', counter('pend', d.pending), ' · después te quedan ', counter('after', d.saldo))
-          : h('div', {class: 'of'}, 'Entran ', counter('in', d.income), ' · salen ', counter('out', d.gastos)),
+          : live
+          ? h('div', {class: 'of'}, 'Empezaste con ', counter('start', startVal), ' · entraron ', counter('in', d.income), ' · salieron ', counter('out', d.paid), d.pending > 0 ? [' · falta pagar ', counter('pend', d.pending)] : null)
+          : h('div', {class: 'of'}, 'Empiezas con ', counter('start', startVal), ' · entran ', counter('in', d.income), ' · salen ', counter('out', d.gastos), avgDaily() > d.extra ? [' · y unos ', fmt0(avgDaily() - d.extra), ' de gastos del día (tu promedio)'] : null),
         cur ? h('div', {class: 'wallet'},
           nm.sueldoPend > 0.005 ? h('button', {type: 'button', onclick: () => {
             const prev = {...(S.config.cobros || {})};
@@ -1319,7 +1332,7 @@ function viewMes() {
           }}, nm.quincenas === 0 ? '✓ Ya me cayó la quincena' : '✓ Ya me cayó el fin de mes') : null,
           h('button', {type: 'button', onclick: () => openSheet('mover')}, '⇄ Sacar efectivo'),
           h('button', {type: 'button', onclick: () => openCuadrar(nm)}, '✓ Cuadrar con mi banco')) : null,
-        cur && nm.carry ? h('div', {class: 'carry'}, `Incluye ${fmt(nm.carry)} que te sobró de ${MESES[parseM(addM(m, -1)).m - 1]}`) : null),
+        cur && nm.carry ? (() => { const pc = cashUpTo(addM(m, -1)); return h('div', {class: 'carry'}, `Empezaste ${MESES[parseM(m).m - 1]} con ${fmt(nm.carry)} que te sobró de ${MESES[parseM(addM(m, -1)).m - 1]} (${fmt(nm.carry - pc)} en banco y ${fmt(pc)} en efectivo)`); })() : null),
       h('div', {class: 'ring', role: 'img', 'aria-label': `${d.nPaid} de ${d.nPay} pagos hechos`}, ringSvg,
         h('div', {class: 'lbl'}, h('div', {}, h('b', {}, `${d.nPaid}/${d.nPay}`), h('span', {}, 'pagos'))))),
     h('div', {class: 'meter', role: 'img', 'aria-label': `Pagado ${fmt(d.paid)}, por pagar ${fmt(d.pending)}, libre ${fmt(free)}`},
