@@ -29,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>window.MQ_BUILD = "2027-01-01T18:49:23.719Z";</script>
+<script>window.MQ_BUILD = "2027-01-01T18:52:40.875Z";</script>
 <script src="firebase-config.js"></script>
 <script src="shim.js"></script>
 </head>
@@ -646,7 +646,6 @@ input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
   .mstrip.swipe .mchip::before{width:120px; height:120px; right:-40px; bottom:-40px}
 }
 /* botones de categoría de Gastos sueltos: con fondo propio, no el de la página */
-.qadd button{background:var(--surface); border-style:solid; box-shadow:var(--shadow)}
 .gmini{display:grid; gap:8px}
 .gm{display:grid; gap:6px; text-align:left; border:0; border-radius:var(--r); background:var(--surface); box-shadow:var(--shadow); padding:12px 14px; color:inherit; font:inherit; cursor:pointer; border-left:4px solid var(--s1)}
 .gm:hover{transform:translateY(-1px)}
@@ -718,9 +717,13 @@ input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
 .seg.fseg button b{font-family:var(--f-mono); font-size:11.5px; margin-left:4px; padding:1px 6px; border-radius:99px; background:var(--surface-2)}
 .seg.fseg button[aria-pressed="true"] b{background:var(--brand-soft); color:var(--brand)}
 .list.enter .row{animation:rise .45s var(--ease) both; animation-delay:calc(var(--i,0) * 35ms)}
-.qadd{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px}
-.qadd button{border:1.5px dashed var(--line); background:transparent; border-radius:99px; padding:6px 12px; font-size:13px; font-weight:700; display:flex; gap:6px; align-items:center; color:var(--ink-2); transition:all .35s var(--spring)}
-.qadd button:hover{border-style:solid; border-color:var(--c, var(--em-3)); transform:translateY(-2px) scale(1.04); color:var(--ink); background:color-mix(in srgb, var(--c, var(--em-3)) 10%, var(--surface))}
+.qadd{background:var(--surface); border-radius:var(--r); box-shadow:var(--shadow); padding:12px; margin-bottom:12px; display:grid; gap:10px}
+.qadd .qt{font-size:12px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.1em}
+.qadd .qg{display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:6px}
+.qadd button{--c:var(--em-3); display:grid; justify-items:center; gap:6px; padding:11px 2px 9px; border-radius:14px; min-width:0; overflow-wrap:anywhere; border:1px solid color-mix(in srgb, var(--c) 28%, var(--line)); background:color-mix(in srgb, var(--c) 9%, var(--surface)); color:var(--ink); font-size:11.5px; font-weight:800; line-height:1.15; text-align:center; transition:transform .3s var(--spring), background .2s}
+.qadd button i{width:32px; height:32px; border-radius:50%; display:grid; place-items:center; background:var(--c); color:#fff; font-style:normal; font-size:18px; font-weight:800; box-shadow:0 6px 12px -6px var(--c)}
+.qadd button:hover{transform:translateY(-3px); background:color-mix(in srgb, var(--c) 16%, var(--surface))}
+.qadd button:active{transform:scale(.96)}
 /* Mi mes: dona de categorías */
 .catwrap{display:grid; grid-template-columns:150px minmax(0,1fr); gap:20px; align-items:center}
 .donutbox{position:relative; width:150px; height:150px}
@@ -937,8 +940,12 @@ function avgDaily() {
   return past.length ? Math.round(past.reduce((a, k) => a + monthData(k).extra, 0) / past.length * 100) / 100 : 0;
 }
 function monthEnds() {
-  const out = {}, est = avgDaily(); let acc = 0;
-  for (const k of planMonths()) { const d = monthData(k); acc += k < TODAY ? d.income - d.paid : k === TODAY ? d.saldo : d.saldo - Math.max(0, est - d.extra); out[k] = Math.round(acc * 100) / 100; }
+  const out = {}; let acc = 0;
+  const hoy = planMonths().includes(TODAY) ? nowMoney(TODAY, monthData(TODAY)).ahora : null;
+  for (const k of planMonths()) {
+    if (k < TODAY) { const d = monthData(k); acc += d.income - d.paid; out[k] = Math.round(acc * 100) / 100; }
+    else out[k] = hoy != null ? hoy : Math.round(acc * 100) / 100;   // no cambia hasta que entre o salga dinero de verdad
+  }
   return out;
 }
 // el mes en curso, con dinero real: lo que sobró + lo que ya cobraste − lo que ya salió.
@@ -1268,12 +1275,12 @@ function viewMes() {
     if (!inPlan.has(k)) { strip.append(h('span', {class: 'mchip off', title: 'Antes de empezar a usar la app'}, h('b', {}, MES3[n]), h('small', {}, String(sy)))); return; }
     const dd = monthData(k), v = ends[k], r = Math.max(0, Math.min(1, Math.abs(v) / maxEnd)), pm = parseM(k);
     strip.append(h('button', {type: 'button', 'data-m': k, class: 'mchip' + (k === m ? ' on' : '') + (k === TODAY ? ' today' : '') + (k > TODAY ? ' fut' : '') + (v < 0 ? ' neg' : ''), style: `--k:${n}`,
-      title: `${mName(k)}: terminas el mes con ${v < 0 ? '−' : ''}${fmt(Math.abs(v))}`, 'aria-current': k === m ? 'true' : null,
+      title: `${mName(k)}: ${k < TODAY ? 'terminaste con' : 'tienes hoy'} ${v < 0 ? '−' : ''}${fmt(Math.abs(v))}`, 'aria-current': k === m ? 'true' : null,
       onclick: () => { if (k !== m) go(() => { S.dir = k > m ? 1 : -1; S.month = k; S.editAmt = null; }); }},
       h('span', {class: 'mtop'}, h('b', {}, MES3[pm.m - 1], h('span', {class: 'mfull'}, MESES[pm.m - 1].slice(3) + ' ' + pm.y)),
         k <= TODAY && dd.nPay ? h('i', {class: 'mst' + (dd.nPaid === dd.nPay ? ' ok' : ''), title: dd.nPaid === dd.nPay ? 'Todo pagado' : `${dd.nPaid} de ${dd.nPay} pagos`}, dd.nPaid === dd.nPay ? '✓' : `${dd.nPaid}/${dd.nPay}`) : k > TODAY ? h('i', {class: 'mst plan'}, 'plan') : null),
       h('span', {class: 'mv num'}, (v < 0 ? '−' : '') + 'Q' + (Math.abs(v) >= 1000 ? (Math.abs(v) / 1000).toFixed(1).replace('.0', '') + 'k' : Math.round(Math.abs(v)))),
-      h('span', {class: 'mlab'}, v < 0 ? (k < TODAY ? 'quedaste debiendo' : 'quedarías debiendo') : k < TODAY ? 'te quedó' : k === TODAY ? 'a fin de mes' : 'te quedaría'),
+      h('span', {class: 'mlab'}, v < 0 ? (k < TODAY ? 'quedaste debiendo' : 'debes hoy') : k < TODAY ? 'te quedó' : k === TODAY ? 'tienes hoy' : 'llevas hoy'),
       h('span', {class: 'mbar'}, h('i', {style: `width:${Math.max(6, r * 100)}%`})),
       h('span', {class: 'mx num'}, `Entra ${fmt0(dd.income)} · sale ${fmt0(k <= TODAY ? dd.paid : dd.gastos)}`, dd.nPay ? ` · ${dd.nPaid}/${dd.nPay} pagos` : ''),
       h('small', {}, String(pm.y))));
@@ -1317,13 +1324,13 @@ function viewMes() {
       h('div', {style: 'min-width:0'},
         cur ? h('div', {class: 'lab'}, 'Tu dinero ahora', h('span', {class: 'tot num'}, ' · total ', nowFree < 0 ? '−' : '', counter('saldo', Math.abs(nowFree)))) : null,
         cur ? h('div', {class: 'pockets'}, pocket('bank', 'En el banco', nm.banco), pocket('cash', 'En efectivo', nm.cash)) : null,
-        cur ? null : h('div', {class: 'lab'}, live ? (heroVal >= 0 ? 'Terminaste el mes con' : 'Terminaste debiendo') : (heroVal >= 0 ? 'Vas a terminar el mes con' : 'Vas a terminar debiendo')),
+        cur ? null : h('div', {class: 'lab'}, live ? (heroVal >= 0 ? 'Terminaste el mes con' : 'Terminaste debiendo') : 'Llevas hasta hoy'),
         cur ? null : h('div', {class: 'big num' + (heroVal < 0 ? ' neg' : '')}, counter('saldo', Math.abs(heroVal))),
         cur
           ? h('div', {class: 'of'}, nm.porCobrar > 0 ? ['Falta cobrar ', counter('cobrar', nm.porCobrar), ' · '] : null, d.pending > 0 ? ['falta pagar ', counter('pend', d.pending), ' · '] : null, 'a fin de mes te quedan ', counter('fin', nm.finMes), +(S.config.ahorroMes || 0) > 0 ? [' (', fmt(S.config.ahorroMes), ' para ahorro)'] : null)
           : live
           ? h('div', {class: 'of'}, 'Empezaste con ', counter('start', startVal), ' · entraron ', counter('in', d.income), ' · salieron ', counter('out', d.paid), d.pending > 0 ? [' · falta pagar ', counter('pend', d.pending)] : null)
-          : h('div', {class: 'of'}, 'Empiezas con ', counter('start', startVal), ' · entran ', counter('in', d.income), ' · salen ', counter('out', d.gastos), avgDaily() > d.extra ? [' · y unos ', fmt0(avgDaily() - d.extra), ' de gastos del día (tu promedio)'] : null),
+          : h('div', {class: 'of'}, 'Lo que tienes hoy entre banco y efectivo. Cambia cuando te cae dinero o pagas algo. Este mes, según tu plan: entran ', counter('in', d.income), ' · salen ', counter('out', d.gastos), '.'),
         cur ? h('div', {class: 'wallet'},
           nm.sueldoPend > 0.005 ? h('button', {type: 'button', onclick: () => {
             const prev = {...(S.config.cobros || {})};
@@ -1401,9 +1408,11 @@ function viewMes() {
       h('button', {class: 'icon-btn', 'aria-label': 'Borrar', onclick: () => delMov(x)}, '×')), i + k));
   });
   i += movs.length;
-  const qadd = h('div', {class: 'qadd'},
-    ...['comida', 'transporte', 'ocio', 'otros'].map(id => { const c = catOf(id); return h('button', {type: 'button', style: `--c:${cv(c.c)}`, onclick: () => openSheet('gasto', {cat: id})}, h('span', {class: 'dot', style: `background:${cv(c.c)}`}), c.name); }),
-    h('button', {type: 'button', onclick: () => openSheet('mover')}, '⇄ Efectivo'));
+  // anotar rápido: un mosaico por categoría
+  const qadd = h('div', {class: 'qadd'}, h('div', {class: 'qt'}, 'Anotar rápido'),
+    h('div', {class: 'qg'},
+      ...['comida', 'transporte', 'ocio', 'otros'].map(id => { const c = catOf(id); return h('button', {type: 'button', style: `--c:${cv(c.c)}`, 'aria-label': `Anotar gasto de ${c.name}`, onclick: () => openSheet('gasto', {cat: id})}, h('i', {}, '+'), id === 'ocio' ? 'Ocio' : c.name); }),
+      h('button', {type: 'button', style: '--c:var(--gold)', 'aria-label': 'Sacar o depositar efectivo', onclick: () => openSheet('mover')}, h('i', {}, '⇄'), 'Efectivo')));
   frag.append(col('R', h('section', {class: 'sec'}, h('div', {class: 'sechead'}, h('h3', {}, 'Gastos sueltos'), h('span', {class: 'aside'}, movs.length ? fmt(d.extra) : '')), qadd, ml, movs.length ? h('p', {class: 'hint'}, 'Toca un gasto para editarlo.') : null)));
 
   // categories
